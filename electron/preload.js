@@ -1,6 +1,7 @@
 // const { contextBridge, ipcRenderer } = require('electron');
 
-// contextBridge.exposeInMainWorld('electronAPI', {
+// const electronAPI = {
+//   isElectron: true,
 //   openPdfDialog: (options = { multiple: true }) =>
 //     ipcRenderer.invoke('dialog:openPdf', options),
 //   openImageDialog: () =>
@@ -15,12 +16,14 @@
 //     ipcRenderer.invoke('pdf:compressExternal', { inputBase64, preset }),
 //   readSystemFontBase64: (fontKey) =>
 //     ipcRenderer.invoke('font:readSystemBase64', fontKey),
-//   isElectron: true,
-// });
+// };
+
+// contextBridge.exposeInMainWorld('electronAPI', electronAPI);
 const { contextBridge, ipcRenderer } = require('electron');
 
 const electronAPI = {
   isElectron: true,
+  getAppInfo: () => ipcRenderer.invoke('app:getInfo'),
   openPdfDialog: (options = { multiple: true }) =>
     ipcRenderer.invoke('dialog:openPdf', options),
   openImageDialog: () =>

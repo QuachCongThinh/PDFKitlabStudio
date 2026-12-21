@@ -26,7 +26,8 @@
   "main": "electron/main.js",
   "build": {
     "appId": "vn.qct.pdfstudio",
-    "productName": "QCT PDF Studio",
+    "productName": "PDF Kitlab Studio",
+    "asar": true,
     "npmRebuild": false,
     "extraMetadata": {
       "main": "electron/main.js"
@@ -39,8 +40,15 @@
       "electron/**/*",
       "assets/icon.ico"
     ],
+    "extraResources": [
+      {
+        "from": "assets/icon.ico",
+        "to": "assets/icon.ico"
+      }
+    ],
     "win": {
       "icon": "assets/icon.ico",
+      "artifactName": "${productName}-Setup-${version}.${ext}",
       "target": [
         {
           "target": "nsis",
@@ -52,9 +60,12 @@
     },
     "nsis": {
       "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "shortcutName": "PDF Kitlab Studio"
     }
   },
   "scripts": {
@@ -63,8 +74,9 @@
     "build": "react-scripts build",
     "vercel-build": "react-scripts build",
     "electron:dev": "concurrently \"npm start\" \"wait-on http://localhost:3000 && electron .\"",
-    "electron:build": "npm run build && electron-builder --win nsis",
-    "electron:portable": "npm run build && electron-builder --win portable"
+    "electron:build": "npm run build && electron-builder --win nsis --x64",
+    "electron:portable": "npm run build && electron-builder --win portable --x64",
+    "electron:release": "npm run build && electron-builder --win nsis portable --x64"
   },
   "eslintConfig": {
     "extends": [
