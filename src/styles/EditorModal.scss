@@ -1,0 +1,93 @@
+@use './variables' as *;
+
+.editor-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.editor-modal {
+  width: 440px;
+  background: $bg-surface;
+  color: $text-primary;
+  border: 1px solid $border-default;
+  border-radius: $radius-xl;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 20px 40px rgba(15, 23, 42, 0.14);
+
+  &__title {
+    margin: 0 0 12px;
+  }
+
+  &__label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+    color: $text-secondary;
+
+    &--inline {
+      flex-direction: row;
+      align-items: center;
+      gap: 6px;
+    }
+  }
+
+  &__row {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+  }
+
+  &__input {
+    padding: 8px 10px;
+    border-radius: $radius-md;
+    border: 1px solid $border-input;
+    background: $bg-surface;
+    color: $text-primary;
+
+    &--small {
+      width: 80px;
+      padding: 6px 8px;
+    }
+  }
+
+  &__sig-wrap {
+    margin: 10px 0;
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  &__btn {
+    padding: 7px 12px;
+    border-radius: $radius-md;
+    border: 1px solid transparent;
+    color: #ffffff;
+    cursor: pointer;
+
+    &--secondary {
+      background: $bg-control;
+      color: $text-primary;
+      border-color: $border-default;
+    }
+
+    &--primary {
+      padding: 7px 14px;
+      background: $accent-primary;
+      font-weight: 600;
+    }
+  }
+}

@@ -1,0 +1,331 @@
+@use './variables' as *;
+
+.inline-editor {
+  margin: 0 16px 16px;
+  background: $bg-surface;
+  border: 1.5px solid $accent-select;
+  border-radius: $radius-xl;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+
+  &__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    background: $bg-selected;
+    border-bottom: 1px solid $border-default;
+  }
+
+  &__sub {
+    color: $text-secondary;
+    font-size: 13px;
+  }
+
+  &__header-actions,
+  &__tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  &__tools {
+    padding: 10px 14px;
+    background: $bg-panel;
+    border-bottom: 1px solid $border-subtle;
+  }
+
+  &__tool,
+  &__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: $radius-md;
+    border: 1px solid $border-default;
+    background: $bg-surface;
+    color: $text-primary;
+    cursor: pointer;
+    font-size: 13px;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+
+    &:hover:not(:disabled) {
+      background: $bg-control;
+      border-color: $border-input;
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    &.is-active {
+      background: $accent-primary;
+      border-color: $accent-primary;
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    &--close {
+      background: $accent-danger;
+      border-color: $accent-danger;
+      color: #ffffff;
+
+      &:hover:not(:disabled) {
+        background: #b91c1c;
+        border-color: #b91c1c;
+      }
+    }
+  }
+
+  &__input,
+  &__select,
+  &__num {
+    padding: 6px 8px;
+    border-radius: $radius-md;
+    border: 1px solid $border-input;
+    background: $bg-surface;
+    color: $text-primary;
+    font-size: 13px;
+  }
+
+  &__num {
+    width: 66px;
+  }
+
+  &__check {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: $text-secondary;
+  }
+
+  &__body {
+    display: grid;
+    grid-template-columns: 1fr 270px;
+    gap: 14px;
+    padding: 14px;
+  }
+
+  &__viewport {
+    position: relative;
+    height: 760px;
+    max-height: calc(100vh - 230px);
+    overflow: auto;
+    background: #e2e8f0;
+    border-radius: $radius-lg;
+    border: 1px solid $border-default;
+    padding: 16px;
+    scrollbar-gutter: stable;
+
+    &.is-panning {
+      cursor: grab;
+
+      &:active {
+        cursor: grabbing;
+      }
+    }
+  }
+
+  &__canvas-spacer {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    min-width: 100%;
+    min-height: 100%;
+  }
+
+  &__stage {
+    position: relative;
+    background: $bg-surface;
+    border-radius: $radius-lg;
+    border: 1px solid $border-default;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.1);
+    cursor: crosshair;
+    flex-shrink: 0;
+    will-change: transform;
+  }
+
+  &__img {
+    display: block;
+    width: 100%;
+    max-width: 780px;
+    margin: 0 auto;
+    user-select: none;
+  }
+
+  &__layer {
+    position: absolute;
+    cursor: grab;
+    user-select: none;
+
+    &:active,
+    &.is-dragging {
+      cursor: grabbing;
+      z-index: 20;
+    }
+
+    &--text {
+      display: inline-block;
+      min-width: 18px;
+      min-height: 16px;
+      white-space: pre-wrap;
+      padding: 1px 6px;
+      outline: 1px dashed rgba(2, 132, 199, 0.75);
+    }
+
+    &--redact {
+      outline: 1px dashed rgba(180, 83, 9, 0.85);
+    }
+
+    &--sig {
+      pointer-events: auto;
+    }
+
+    &.is-selected {
+      outline: 2px solid $accent-select;
+      background: rgba(2, 132, 199, 0.1);
+    }
+  }
+
+  &__handle {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    background: #ffffff;
+    border: 1.5px solid $accent-select;
+    border-radius: 1.5px;
+    z-index: 30;
+    pointer-events: auto;
+
+    &--nw {
+      top: -5px;
+      left: -5px;
+      cursor: nwse-resize;
+    }
+
+    &--ne {
+      top: -5px;
+      right: -5px;
+      cursor: nesw-resize;
+    }
+
+    &--se {
+      bottom: -5px;
+      right: -5px;
+      cursor: nwse-resize;
+    }
+
+    &--sw {
+      bottom: -5px;
+      left: -5px;
+      cursor: nesw-resize;
+    }
+
+    &--n {
+      top: -5px;
+      left: 50%;
+      transform: translateX(-50%);
+      cursor: ns-resize;
+    }
+
+    &--s {
+      bottom: -5px;
+      left: 50%;
+      transform: translateX(-50%);
+      cursor: ns-resize;
+    }
+
+    &--w {
+      top: 50%;
+      left: -5px;
+      transform: translateY(-50%);
+      cursor: ew-resize;
+    }
+
+    &--e {
+      top: 50%;
+      right: -5px;
+      transform: translateY(-50%);
+      cursor: ew-resize;
+    }
+  }
+
+  &__draft-rect {
+    position: absolute;
+    border: 2px dashed $accent-warn-border;
+    background: rgba(217, 119, 6, 0.16);
+    pointer-events: none;
+  }
+
+  &__layers {
+    background: $bg-panel;
+    border: 1px solid $border-default;
+    border-radius: $radius-lg;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  &__layers-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: $text-primary;
+  }
+
+  &__empty {
+    font-size: 12px;
+    color: $text-muted;
+  }
+
+  &__layer-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    background: $bg-surface;
+    border: 1px solid $border-subtle;
+    border-radius: $radius-md;
+    font-size: 12px;
+    color: $text-primary;
+
+    &.is-selected {
+      border-color: $accent-select;
+      background: $bg-selected;
+    }
+  }
+
+  &__icon-btn {
+    background: transparent;
+    border: none;
+    color: $accent-danger;
+    cursor: pointer;
+    padding: 2px;
+  }
+
+  &__zoom-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  &__zoom-label {
+    min-width: 46px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: $text-primary;
+  }
+
+  &__selected-hint {
+    margin-left: auto;
+    font-size: 12px;
+    color: $accent-info;
+    font-weight: 600;
+  }
+}

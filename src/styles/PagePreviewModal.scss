@@ -1,0 +1,132 @@
+@use './variables' as *;
+
+.page-preview-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 1200;
+}
+
+.page-preview {
+  width: min(980px, 96vw);
+  height: min(92vh, 960px);
+  background: $bg-surface;
+  color: $text-primary;
+  border: 1px solid $border-default;
+  border-radius: $radius-xl;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  &__header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    background: $bg-panel;
+    border-bottom: 1px solid $border-default;
+  }
+
+  &__title {
+    font-size: 13px;
+    color: $text-secondary;
+
+    strong {
+      color: $text-primary;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  &__zoom {
+    min-width: 48px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  &__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 9px;
+    border-radius: $radius-md;
+    border: 1px solid $border-default;
+    background: $bg-surface;
+    color: $text-primary;
+    cursor: pointer;
+    font-size: 12px;
+
+    &:hover:not(:disabled) {
+      background: $bg-control;
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    &--close {
+      background: $accent-danger;
+      border-color: $accent-danger;
+      color: #ffffff;
+
+      &:hover:not(:disabled) {
+        background: #b91c1c;
+      }
+    }
+  }
+
+  &__body {
+    flex: 1;
+    overflow: auto;
+    background: #e2e8f0;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  &__hint {
+    color: $accent-info;
+    font-weight: 500;
+  }
+
+  &__stage {
+    position: relative;
+    max-width: 100%;
+    background: $bg-surface;
+    border: 1px solid $border-default;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+    flex-shrink: 0;
+  }
+
+  &__img {
+    display: block;
+    width: 100%;
+    user-select: none;
+    image-rendering: -webkit-optimize-contrast;
+  }
+
+  &__layer {
+    position: absolute;
+    pointer-events: none;
+
+    &--text {
+      white-space: pre-wrap;
+      padding: 1px 4px;
+    }
+  }
+}

@@ -1,0 +1,211 @@
+@use './variables' as *;
+
+.page-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 14px;
+  padding: 16px;
+
+  &__empty {
+    padding: 60px;
+    text-align: center;
+    color: $text-muted;
+    font-size: 15px;
+  }
+
+  &__overlay-stack {
+    position: relative;
+    width: 170px;
+    height: 250px;
+    pointer-events: none;
+  }
+
+  &__overlay-card {
+    position: absolute !important;
+    top: 0;
+    left: 0;
+    width: 100%;
+    transform-origin: center center;
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+
+    &--collapsing {
+      transform: translate3d(calc(var(--fan-index, 0) * 28px),
+          calc(var(--fan-index, 0) * -6px),
+          0) rotate(calc(var(--fan-index, 0) * 7deg)) scale(1.03);
+    }
+
+    &--gathered {
+      transform: translate3d(calc(var(--stack-index, 0) * 2px),
+          calc(var(--stack-index, 0) * 2px),
+          0) rotate(calc(var(--stack-offset, 0) * 3.5deg)) scale(0.92);
+    }
+  }
+
+  &__overlay-count {
+    position: absolute;
+    top: -10px;
+    right: -10px;
+    z-index: 30;
+    background: $accent-primary;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.22);
+  }
+}
+
+.page-card {
+  border: 1px solid $border-default;
+  background: $bg-surface;
+  border-radius: $radius-lg;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: grab;
+  user-select: none;
+  position: relative;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.2s ease, box-shadow 0.15s ease;
+
+  &:hover {
+    border-color: $border-input;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  }
+
+  &--overlay {
+    box-shadow: 0 16px 32px rgba(15, 23, 42, 0.22);
+    border: 2px solid $accent-select;
+    background: $bg-selected;
+  }
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  &--selected {
+    border: 2px solid $accent-select;
+    background: $bg-selected;
+  }
+
+  &--editing {
+    border: 2px solid $accent-primary;
+    box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.2);
+  }
+
+  &--blank:not(&--selected) {
+    border: 2px dashed $accent-warn-border;
+  }
+
+  &--dragging {
+    opacity: 0.25;
+    transform: scale(0.95);
+  }
+
+  &--unfold {
+    animation: pageCardUnfold 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(var(--unfold-index, 0) * 35ms);
+    z-index: 5;
+  }
+
+  &__top {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    font-size: 11px;
+  }
+
+  &__badge {
+    background: $bg-control;
+    color: $text-primary;
+    padding: 2px 6px;
+    border-radius: $radius-sm;
+    font-weight: 600;
+
+    &--blank {
+      background: $accent-warn;
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    &--edited {
+      background: $accent-info;
+      color: #ffffff;
+      font-weight: 700;
+    }
+  }
+
+  &__edit-btn {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 6px;
+    border-radius: $radius-sm;
+    border: 1px solid $border-default;
+    background: $bg-surface;
+    color: $text-primary;
+    font-size: 11px;
+    cursor: pointer;
+
+    &:hover {
+      background: $accent-primary;
+      border-color: $accent-primary;
+      color: #ffffff;
+    }
+  }
+
+  &__thumb-wrap {
+    height: 190px;
+    background: $bg-panel;
+    border: 1px solid $border-subtle;
+    border-radius: $radius-md;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  &__thumb {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    transition: transform 0.2s ease;
+    pointer-events: none;
+  }
+
+  &__meta {
+    font-size: 11px;
+    color: $text-secondary;
+  }
+
+  &__filename {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+  }
+
+  &__sub {
+    color: $text-muted;
+    margin-top: 2px;
+  }
+}
+
+@keyframes pageCardUnfold {
+  0% {
+    transform: scale(0.76) rotate(-4deg);
+    box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.55);
+  }
+
+  65% {
+    transform: scale(1.04) rotate(0.5deg);
+  }
+
+  100% {
+    transform: scale(1) rotate(0deg);
+    box-shadow: none;
+  }
+}
