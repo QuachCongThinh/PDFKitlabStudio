@@ -13,6 +13,7 @@ export default function PagePreviewModal({
   onClose,
   onSelectPageId,
   onRotatePage,
+  theme = 'light',
 }) {
   const [zoom, setZoom] = useState(1);
   const [hiResSrc, setHiResSrc] = useState(null);
@@ -96,7 +97,11 @@ export default function PagePreviewModal({
   const displaySrc = hiResSrc || page.thumbnail;
 
   return (
-    <div className="page-preview-backdrop" onClick={onClose}>
+    <div
+      className="page-preview-backdrop"
+      data-theme={theme}
+      onClick={onClose}
+    >
       <div className="page-preview" onClick={(e) => e.stopPropagation()}>
         <div className="page-preview__header">
           <div className="page-preview__title">

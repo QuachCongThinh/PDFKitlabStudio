@@ -11,6 +11,8 @@ import {
   Scissors,
   Minimize2,
   Download,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import '../styles/Toolbar.scss';
 
@@ -31,7 +33,11 @@ export default function Toolbar({
   onCompress,
   onExport,
   busy,
+  theme = 'light',
+  onToggleTheme,
 }) {
+  const isDark = theme === 'dark';
+
   return (
     <div className="pdf-toolbar">
       <div className="pdf-toolbar__group">
@@ -174,6 +180,19 @@ export default function Toolbar({
         >
           <Download size={16} /> Xuất PDF
         </button>
+        {onToggleTheme && (
+          <button
+            type="button"
+            className="pdf-toolbar__btn pdf-toolbar__btn--theme"
+            onClick={onToggleTheme}
+            disabled={busy}
+            title={isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+            aria-pressed={isDark}
+          >
+            {isDark ? <Sun size={16} /> : <Moon size={16} />}
+            {isDark ? 'Sáng' : 'Tối'}
+          </button>
+        )}
       </div>
     </div>
   );

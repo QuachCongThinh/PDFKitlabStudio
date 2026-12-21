@@ -194,6 +194,28 @@
   }
 }
 
+.sortable-item {
+  border-radius: 10px;
+  outline: none;
+
+  &:focus,
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.page-card--selected {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+}
+
+// Nếu đang kéo cả nhóm, vẫn giữ dấu hiệu chọn trên các thẻ còn lại trong lưới
+.page-card--selected.page-card--dragging {
+  opacity: 0.55;
+  outline-style: dashed;
+}
+
 @keyframes pageCardUnfold {
   0% {
     transform: scale(0.76) rotate(-4deg);

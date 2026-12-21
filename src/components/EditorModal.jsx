@@ -7,7 +7,14 @@ const AUTHOR_STAMP = {
   label: 'Built by Quách Công Thịnh · QCT-PDF-LOCAL-V1',
 };
 
-export default function EditorModal({ count, onClose, onApply, onPickSignature }) {
+export default function EditorModal({
+  count,
+  onClose,
+  onApply,
+  onPickSignature,
+  theme = 'light',
+  theme = { theme }
+}) {
   const [text, setText] = useState('');
   const [watermark, setWatermark] = useState(false);
   const [colorHex, setColorHex] = useState('#d32f2f');
@@ -37,7 +44,11 @@ export default function EditorModal({ count, onClose, onApply, onPickSignature }
   };
 
   return (
-    <div className="editor-modal-backdrop" onClick={onClose}>
+    <div
+      className="editor-modal-backdrop"
+      data-theme={theme}
+      onClick={onClose}
+    >
       <form
         className="editor-modal"
         onSubmit={handleSubmit}

@@ -3,6 +3,8 @@ import Toolbar from './components/Toolbar';
 import PageGrid from './components/PageGrid';
 import InlinePageEditor from './components/InlinePageEditor';
 import PagePreviewModal from './components/PagePreviewModal';
+import './styles/_theme.scss';
+import { useTheme } from './hooks/useTheme';
 
 import {
   base64ToUint8Array,
@@ -46,6 +48,7 @@ export default function App() {
   const [hiResSrc, setHiResSrc] = useState(null);
   const [previewPageId, setPreviewPageId] = useState(null);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const { theme, toggleTheme } = useTheme();
 
   const [history, setHistory] = useState({ past: [], future: [] });
   const pagesRef = useRef(pages);
@@ -637,6 +640,8 @@ export default function App() {
         onUndo={handleUndo}
         onRedo={handleRedo}
         busy={busy}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
       <div className="pdf-app__status">
@@ -668,6 +673,7 @@ export default function App() {
           onUpdateLayer={handleUpdateLayer}
           onRemoveLayer={handleRemoveLayer}
           onPickSignature={openImageSource}
+          theme={theme}
         />
       )}
 
@@ -689,6 +695,7 @@ export default function App() {
           onClose={() => setPreviewPageId(null)}
           onSelectPageId={setPreviewPageId}
           onRotatePage={handleRotatePage}
+          theme={theme}
         />
       )}
 

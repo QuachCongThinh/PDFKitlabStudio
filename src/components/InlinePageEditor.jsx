@@ -1,27 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Type,
-  Eraser,
-  Stamp,
   RotateCw,
   Trash2,
   X,
   ZoomIn,
   ZoomOut,
   Maximize2,
-  Hand,
   Check,
   Pencil,
   Undo2,
   Redo2,
 } from 'lucide-react';
+import InlineEditorBar from './InlineEditorBar';
+import InlineTextStage from './InlineTextStage';
+import '../styles/InlineEditor.scss';
 import '../styles/InlinePageEditor.scss';
-
-const FONT_OPTIONS = [
-  { value: 'times', label: 'Times New Roman' },
-  { value: 'arial', label: 'Arial' },
-  { value: 'calibri', label: 'Calibri' },
-];
 
 const RESIZE_HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 
@@ -44,6 +37,7 @@ export default function InlinePageEditor({
   onUpdateLayer,
   onRemoveLayer,
   onPickSignature,
+  theme = 'light',
 }) {
   const viewportRef = useRef(null);
   const stageRef = useRef(null);
@@ -54,13 +48,14 @@ export default function InlinePageEditor({
   const zoomRef = useRef(1);
   const zoomAtRef = useRef(null);
 
-  const [tool, setTool] = useState('text'); // 'text' | 'redact' | 'signature' | 'pan'
-  const [text, setText] = useState('');
-  const [fontFamily, setFontFamily] = useState('times');
-  const [bold, setBold] = useState(false);
-  const [colorHex, setColorHex] = useState('#0f172a');
-  const [fontSize, setFontSize] = useState(14);
-  const [watermark, setWatermark] = useState(false);
+  const [toolMode, setToolMode] = useState('text'); // 'text' | 'redact' | 'signature' | 'pan'
+  const [textStyle, setTextStyle] = useState({
+    fontFamily: 'times',
+    fontSize: 14,
+    colorHex: '#0f172a',
+    bold: false,
+    watermark: false,
+  });
   const [redactFill, setRedactFill] = useState('#ffffff');
 
   const [zoom, setZoom] = useState(1);
@@ -71,6 +66,7 @@ export default function InlinePageEditor({
   });
   const [isPanning, setIsPanning] = useState(false);
   const [selectedLayerId, setSelectedLayerId] = useState(null);
+  const [editingLayerId, setEditingLayerId] = useState(null);
   const [draggingLayerId, setDraggingLayerId] = useState(null);
   const [resizingHandle, setResizingHandle] = useState(null);
   const [draftRect, setDraftRect] = useState(null);
@@ -81,10 +77,18 @@ export default function InlinePageEditor({
   zoomRef.current = zoom;
 
   useEffect(() => {
+    setSelectedLayerId(null);
+    setEditingLayerId(null);
+  }, [page.id]);
+
+  useEffect(() => {
     if (selectedLayerId && !layers.some((l) => l.id === selectedLayerId)) {
       setSelectedLayerId(null);
     }
-  }, [layers, selectedLayerId]);
+    if (editingLayerId && !layers.some((l) => l.id === editingLayerId)) {
+      setEditingLayerId(null);
+    }
+  }, [layers, selectedLayerId, editingLayerId]);
 
   useEffect(() => {
     const img = stageImgRef.current;
@@ -206,86 +210,105 @@ export default function InlinePageEditor({
   const selectLayer = (layer) => {
     setSelectedLayerId(layer.id);
     if (layer.type === 'text') {
-      setTool('text');
-      setText(layer.text || '');
-      setFontFamily(layer.fontFamily || 'times');
-      setFontSize(Number(layer.fontSize) || 14);
-      setColorHex(layer.colorHex || '#0f172a');
-      setBold(Boolean(layer.bold));
-      setWatermark(Boolean(layer.watermark));
+      setToolMode('text');
+      setTextStyle({
+        fontFamily: layer.fontFamily || 'times',
+        fontSize: Number(layer.fontSize) || 14,
+        colorHex: layer.colorHex || '#0f172a',
+        bold: Boolean(layer.bold),
+        watermark: Boolean(layer.watermark),
+      });
     }
   };
 
-  const updateSelectedTextPatch = (patch, options = {}) => {
-    if (!selectedLayer || selectedLayer.type !== 'text') return;
-    onUpdateLayer(page.id, selectedLayer.id, patch, options);
-  };
-
-  const handleFontChange = (nextFont) => {
-    setFontFamily(nextFont);
-    updateSelectedTextPatch({ fontFamily: nextFont }, { recordHistory: true });
-  };
-
-  const handleColorChange = (nextColor) => {
-    setColorHex(nextColor);
-    updateSelectedTextPatch({ colorHex: nextColor }, { recordHistory: true });
-  };
-
-  const handleFontSizeChange = (rawVal) => {
-    const parsed = Math.max(8, Math.min(72, Number(rawVal) || 14));
-    setFontSize(rawVal);
-    updateSelectedTextPatch({ fontSize: parsed }, { recordHistory: true });
-  };
-
-  const handleBoldChange = (checked) => {
-    setBold(checked);
-    updateSelectedTextPatch({ bold: checked }, { recordHistory: true });
-  };
-
-  const handleWatermarkChange = (checked) => {
-    setWatermark(checked);
-    updateSelectedTextPatch(
-      {
-        watermark: checked,
-        opacity: checked ? 0.25 : 1,
-      },
-      { recordHistory: true }
-    );
-  };
-
-  const handleTextInputChange = (val) => {
-    setText(val);
-    if (selectedLayer?.type === 'text') {
-      onUpdateLayer(page.id, selectedLayer.id, { text: val }, { recordHistory: false });
+  const handleChangeTextStyle = (patch) => {
+    setTextStyle((prev) => ({ ...prev, ...patch }));
+    if (selectedLayer && selectedLayer.type === 'text') {
+      const nextPatch = { ...patch };
+      if (patch.watermark !== undefined) {
+        nextPatch.opacity = patch.watermark ? 0.25 : 1;
+      }
+      onUpdateLayer(page.id, selectedLayer.id, nextPatch, { recordHistory: true });
     }
   };
 
   const handleApplySelectedText = () => {
     if (!selectedLayer || selectedLayer.type !== 'text') return;
-    const isWm = Boolean(watermark);
-    const nextText = (text || selectedLayer.text || '').trim() || selectedLayer.text;
-
+    const isWm = Boolean(textStyle.watermark);
     onUpdateLayer(
       page.id,
       selectedLayer.id,
       {
-        text: nextText,
-        fontFamily,
-        bold,
-        colorHex,
-        fontSize: Math.max(8, Math.min(72, Number(fontSize) || 14)),
+        fontFamily: textStyle.fontFamily,
+        bold: textStyle.bold,
+        colorHex: textStyle.colorHex,
+        fontSize: Math.max(8, Math.min(72, Number(textStyle.fontSize) || 14)),
         watermark: isWm,
         opacity: isWm ? 0.25 : 1,
         locked: true,
       },
       { recordHistory: true }
     );
-
+    setEditingLayerId(null);
     setSelectedLayerId(null);
-    setDraggingLayerId(null);
-    setResizingHandle(null);
-    dragStateRef.current = null;
-    resizeStateRef.current = null;
+  };
+
+  const handleCreateTextAt = (xPercent, yPercent) => {
+    const newId = `lyr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const isWm = Boolean(textStyle.watermark);
+    onAddLayer(page.id, {
+      id: newId,
+      type: 'text',
+      text: '',
+      fontFamily: textStyle.fontFamily,
+      bold: Boolean(textStyle.bold),
+      colorHex: textStyle.colorHex,
+      fontSize: Math.max(8, Math.min(72, Number(textStyle.fontSize) || 14)),
+      watermark: isWm,
+      opacity: isWm ? 0.25 : 1,
+      xPercent: Math.max(0, Math.min(0.95, xPercent)),
+      yPercent: Math.max(0, Math.min(0.95, yPercent)),
+      scaleX: 1,
+      scaleY: 1,
+      locked: false,
+    });
+    setSelectedLayerId(newId);
+    setEditingLayerId(newId);
+  };
+
+  const handleUpdateLayerInline = (layerId, patch) => {
+    const recordHistory = patch.text === undefined;
+    onUpdateLayer(page.id, layerId, patch, { recordHistory });
+  };
+
+  const handleFinishEditLayer = (layerId) => {
+    const target = layers.find((l) => l.id === layerId);
+    if (target && target.type === 'text' && !String(target.text || '').trim()) {
+      onRemoveLayer(page.id, layerId);
+      if (selectedLayerId === layerId) setSelectedLayerId(null);
+    } else if (target) {
+      onUpdateLayer(page.id, layerId, { text: target.text }, { recordHistory: true });
+    }
+    setEditingLayerId((cur) => (cur === layerId ? null : cur));
+  };
+
+  const handlePickSignatureLayer = async () => {
+    const img = await onPickSignature?.();
+    if (!img) return;
+    const newId = `lyr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    onAddLayer(page.id, {
+      id: newId,
+      type: 'signature',
+      signatureBase64: img.base64,
+      signatureMime: img.mime,
+      name: img.name,
+      xPercent: 0.55,
+      yPercent: 0.72,
+      wPercent: 0.22,
+      opacity: 1,
+    });
+    setSelectedLayerId(newId);
+    setToolMode('pan');
   };
 
   const getRelPoint = (e) => {
@@ -300,7 +323,7 @@ export default function InlinePageEditor({
   };
 
   const handleResizeMouseDown = (e, layer, handle) => {
-    if (tool === 'pan' || layer.locked) return;
+    if (toolMode === 'pan' || layer.locked) return;
     e.preventDefault();
     e.stopPropagation();
     const rect = stageRef.current?.getBoundingClientRect();
@@ -323,7 +346,7 @@ export default function InlinePageEditor({
   };
 
   const handleLayerMouseDown = (e, layer) => {
-    if (tool === 'pan') return;
+    if (toolMode === 'pan' || editingLayerId === layer.id) return;
     e.stopPropagation();
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || rect.height === 0) return;
@@ -344,8 +367,8 @@ export default function InlinePageEditor({
     };
   };
 
-  const handleStageMouseDown = async (e) => {
-    if (tool === 'pan' || e.button === 1 || e.altKey) {
+  const handleStageMouseDown = (e) => {
+    if (toolMode === 'pan' || e.button === 1 || e.altKey) {
       e.preventDefault();
       const viewport = viewportRef.current;
       setIsPanning(true);
@@ -358,50 +381,21 @@ export default function InlinePageEditor({
       return;
     }
 
-    if (e.target.closest('.inline-editor__layer')) return;
+    if (
+      e.target.closest('.inline-editor__layer') ||
+      e.target.closest('.inline-stage')
+    ) {
+      return;
+    }
+
+    if (editingLayerId) {
+      handleFinishEditLayer(editingLayerId);
+    }
     setSelectedLayerId(null);
 
     const pt = getRelPoint(e);
-
-    if (tool === 'text') {
-      if (!text.trim()) return;
-      const newId = `lyr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      const isWm = Boolean(watermark);
-      onAddLayer(page.id, {
-        id: newId,
-        type: 'text',
-        text: text.trim(),
-        fontFamily,
-        bold,
-        colorHex,
-        fontSize: Number(fontSize) || 14,
-        watermark: isWm,
-        opacity: isWm ? 0.25 : 1,
-        xPercent: pt.x,
-        yPercent: pt.y,
-        scaleX: 1,
-        scaleY: 1,
-        locked: false,
-      });
-      setSelectedLayerId(newId);
-    } else if (tool === 'redact') {
+    if (toolMode === 'redact') {
       setDraftRect({ startX: pt.x, startY: pt.y, x: pt.x, y: pt.y, w: 0, h: 0 });
-    } else if (tool === 'signature') {
-      const img = await onPickSignature();
-      if (!img) return;
-      const newId = `lyr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      onAddLayer(page.id, {
-        id: newId,
-        type: 'signature',
-        signatureBase64: img.base64,
-        signatureMime: img.mime,
-        name: img.name,
-        xPercent: pt.x,
-        yPercent: pt.y,
-        wPercent: 0.22,
-        opacity: 1,
-      });
-      setSelectedLayerId(newId);
     }
   };
 
@@ -596,7 +590,7 @@ export default function InlinePageEditor({
   };
 
   return (
-    <section className="inline-editor">
+    <section className="inline-editor" data-theme={theme}>
       <div className="inline-editor__header">
         <div>
           <strong>Đang mở rộng chỉnh sửa Trang #{pageIndex + 1}</strong>
@@ -671,119 +665,49 @@ export default function InlinePageEditor({
         </div>
       </div>
 
-      <div className="inline-editor__tools">
-        <button
-          type="button"
-          className={`inline-editor__tool ${tool === 'text' ? 'is-active' : ''}`}
-          onClick={() => setTool('text')}
-        >
-          <Type size={15} /> Thêm chữ
-        </button>
-        <button
-          type="button"
-          className={`inline-editor__tool ${tool === 'redact' ? 'is-active' : ''}`}
-          onClick={() => setTool('redact')}
-        >
-          <Eraser size={15} /> Xóa chữ (vùng tẩy)
-        </button>
-        <button
-          type="button"
-          className={`inline-editor__tool ${tool === 'signature' ? 'is-active' : ''}`}
-          onClick={() => setTool('signature')}
-        >
-          <Stamp size={15} /> Chèn chữ ký
-        </button>
-        <button
-          type="button"
-          className={`inline-editor__tool ${tool === 'pan' ? 'is-active' : ''}`}
-          onClick={() => setTool('pan')}
-          title="Kéo dịch trang (hoặc giữ Alt + kéo)"
-        >
-          <Hand size={15} /> Kéo trang
-        </button>
+      <InlineEditorBar
+        toolMode={toolMode}
+        onChangeToolMode={setToolMode}
+        textStyle={textStyle}
+        onChangeTextStyle={handleChangeTextStyle}
+        selectedLayer={selectedLayer}
+        onPickSignature={handlePickSignatureLayer}
+        onDeleteSelectedLayer={(id) => {
+          if (selectedLayerId === id) setSelectedLayerId(null);
+          if (editingLayerId === id) setEditingLayerId(null);
+          onRemoveLayer(page.id, id);
+        }}
+      />
 
-        {tool === 'text' && (
-          <>
-            <input
-              className="inline-editor__input"
-              value={text}
-              onChange={(e) => handleTextInputChange(e.target.value)}
-              placeholder={
-                selectedLayer?.type === 'text'
-                  ? 'Đang sửa chữ đã chọn...'
-                  : 'Nhập chữ rồi click vào trang...'
-              }
-            />
-            <select
-              className="inline-editor__select"
-              value={fontFamily}
-              onChange={(e) => handleFontChange(e.target.value)}
-            >
-              {FONT_OPTIONS.map((f) => (
-                <option key={f.value} value={f.value}>
-                  {f.label}
-                </option>
-              ))}
-            </select>
-            <input
-              type="color"
-              value={colorHex}
-              onChange={(e) => handleColorChange(e.target.value)}
-              title="Màu chữ"
-            />
-            <input
-              type="number"
-              min="8"
-              max="72"
-              className="inline-editor__num"
-              value={fontSize}
-              onChange={(e) => handleFontSizeChange(e.target.value)}
-              title="Cỡ chữ"
-            />
-            <label className="inline-editor__check">
-              <input type="checkbox" checked={bold} onChange={(e) => handleBoldChange(e.target.checked)} />
-              Đậm
-            </label>
-            <label className="inline-editor__check">
-              <input
-                type="checkbox"
-                checked={watermark}
-                onChange={(e) => handleWatermarkChange(e.target.checked)}
-              />
-              Watermark
-            </label>
-            {selectedLayer?.type === 'text' && (
-              <button
-                type="button"
-                className="inline-editor__btn inline-editor__btn--apply"
-                onClick={handleApplySelectedText}
-                title="Chốt chữ để không bị đổi nhầm khi kéo hoặc thu phóng"
-              >
-                <Check size={14} /> Apply
-              </button>
-            )}
-          </>
-        )}
-
-        {tool === 'redact' && (
+      {toolMode === 'redact' && (
+        <div className="inline-editor__tools">
           <label className="inline-editor__check">
             Màu nền tẩy:
             <input type="color" value={redactFill} onChange={(e) => setRedactFill(e.target.value)} />
             <span>Kéo chuột khoanh vùng chữ cần xóa</span>
           </label>
-        )}
+        </div>
+      )}
 
-        {selectedLayer?.type === 'text' && (
+      {selectedLayer?.type === 'text' && (
+        <div className="inline-editor__tools">
           <span className="inline-editor__selected-hint">
-            Đang chọn lớp #{layers.findIndex((l) => l.id === selectedLayer.id) + 1} — kéo góc/cạnh để giãn chữ
+            Đang chọn lớp #{layers.findIndex((l) => l.id === selectedLayer.id) + 1} — nhấp đúp để sửa chữ, kéo góc/cạnh để giãn
           </span>
-        )}
-      </div>
+          <button
+            type="button"
+            className="inline-editor__btn inline-editor__btn--apply"
+            onClick={handleApplySelectedText}
+          >
+            <Check size={14} /> Apply
+          </button>
+        </div>
+      )}
 
       <div className="inline-editor__body">
         <div
           ref={viewportRef}
-          className={`inline-editor__viewport ${isPanning || tool === 'pan' ? 'is-panning' : ''}`}
+          className={`inline-editor__viewport ${isPanning || toolMode === 'pan' ? 'is-panning' : ''}`}
           onMouseDown={handleStageMouseDown}
           onMouseMove={handleStageMouseMove}
           onMouseUp={handleStageMouseUp}
@@ -814,7 +738,32 @@ export default function InlinePageEditor({
                 draggable={false}
               />
 
+              <InlineTextStage
+                pageSrc={null}
+                rotation={0}
+                zoom={1}
+                toolMode={toolMode}
+                layers={layers.filter((l) => l.type === 'text')}
+                selectedLayerId={selectedLayerId}
+                editingLayerId={editingLayerId}
+                onSelectLayer={(id) => {
+                  const found = layers.find((l) => l.id === id);
+                  if (found) selectLayer(found);
+                }}
+                onStartEditLayer={(id) => {
+                  const found = layers.find((l) => l.id === id);
+                  if (found && !found.locked) {
+                    selectLayer(found);
+                    setEditingLayerId(id);
+                  }
+                }}
+                onCreateTextAt={handleCreateTextAt}
+                onUpdateLayer={handleUpdateLayerInline}
+                onFinishEditLayer={handleFinishEditLayer}
+              />
+
               {layers.map((layer) => {
+                if (layer.type === 'text') return null;
                 const isSelected = layer.id === selectedLayerId;
                 const isDragging = layer.id === draggingLayerId;
 
@@ -855,49 +804,42 @@ export default function InlinePageEditor({
                   );
                 }
 
-                const transforms = [];
-                if (layer.watermark) transforms.push('rotate(-38deg)');
-                const sx = layer.scaleX ?? 1;
-                const sy = layer.scaleY ?? 1;
-                if (sx !== 1 || sy !== 1) transforms.push(`scale(${sx}, ${sy})`);
-
-                return (
-                  <div
-                    key={layer.id}
-                    className={`inline-editor__layer inline-editor__layer--text ${isSelected ? 'is-selected' : ''
-                      } ${layer.locked ? 'is-locked' : ''} ${isDragging ? 'is-dragging' : ''
-                      }`}
-                    style={{
-                      left: `${layer.xPercent * 100}%`,
-                      top: `${layer.yPercent * 100}%`,
-                      color: layer.colorHex,
-                      fontSize: `${layer.fontSize || 14}px`,
-                      fontWeight: layer.bold ? 700 : 400,
-                      fontFamily:
-                        layer.fontFamily === 'times'
-                          ? '"Times New Roman", Times, serif'
-                          : layer.fontFamily === 'calibri'
-                            ? 'Calibri, sans-serif'
-                            : 'Arial, sans-serif',
-                      opacity: layer.opacity ?? 1,
-                      transform: transforms.length ? transforms.join(' ') : 'none',
-                      transformOrigin: 'top left',
-                    }}
-                    onMouseDown={(e) => handleLayerMouseDown(e, layer)}
-                  >
-                    {layer.text}
-                    {isSelected &&
-                      !layer.locked &&
-                      RESIZE_HANDLES.map((handle) => (
-                        <span
-                          key={handle}
-                          className={`inline-editor__handle inline-editor__handle--${handle}`}
-                          onMouseDown={(e) => handleResizeMouseDown(e, layer, handle)}
-                        />
-                      ))}
-                  </div>
-                );
+                return null;
               })}
+
+              {/* {selectedLayer?.type === 'text' && !selectedLayer.locked && editingLayerId !== selectedLayer.id && (
+                <div
+                  className="inline-editor__layer inline-editor__layer--text is-selected"
+                  style={{
+                    position: 'absolute',
+                    left: `${selectedLayer.xPercent * 100}%`,
+                    top: `${selectedLayer.yPercent * 100}%`,
+                    color: 'transparent',
+                    fontSize: `${selectedLayer.fontSize || 14}px`,
+                    fontWeight: selectedLayer.bold ? 700 : 400,
+                    pointerEvents: 'none',
+                    transform: [
+                      selectedLayer.watermark ? 'rotate(-38deg)' : '',
+                      selectedLayer.scaleX || selectedLayer.scaleY
+                        ? `scale(${selectedLayer.scaleX ?? 1}, ${selectedLayer.scaleY ?? 1})`
+                        : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ') || 'none',
+                    transformOrigin: 'top left',
+                  }}
+                >
+                  {selectedLayer.text || ' '}
+                  {RESIZE_HANDLES.map((handle) => (
+                    <span
+                      key={handle}
+                      className={`inline-editor__handle inline-editor__handle--${handle}`}
+                      style={{ pointerEvents: 'auto' }}
+                      onMouseDown={(e) => handleResizeMouseDown(e, selectedLayer, handle)}
+                    />
+                  ))}
+                </div>
+              )} */}
 
               {draftRect && (
                 <div
@@ -950,6 +892,7 @@ export default function InlinePageEditor({
                 onClick={(e) => {
                   e.stopPropagation();
                   if (selectedLayerId === layer.id) setSelectedLayerId(null);
+                  if (editingLayerId === layer.id) setEditingLayerId(null);
                   onRemoveLayer(page.id, layer.id);
                 }}
                 title="Xóa lớp này"

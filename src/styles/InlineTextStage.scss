@@ -1,0 +1,123 @@
+@use './variables' as *;
+
+.inline-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+
+  &__img {
+    display: block;
+    width: 100%;
+    user-select: none;
+  }
+
+  &__editor {
+    position: absolute;
+    min-width: 140px;
+    padding: 2px 6px;
+    line-height: 1.2;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px dashed $accent-select;
+    border-radius: $radius-sm;
+    outline: none;
+    resize: both;
+    z-index: 40;
+  }
+
+  &__text {
+    position: absolute;
+    white-space: pre-wrap;
+    padding: 2px 6px;
+    line-height: 1.2;
+    border: 1px solid transparent;
+    cursor: grab;
+    user-select: none;
+    z-index: 26;
+
+    &.is-selected {
+      border-color: $accent-select;
+      z-index: 32;
+    }
+
+    &.is-dragging {
+      cursor: grabbing;
+      z-index: 36;
+    }
+
+    border-radius: 0;
+
+    &.is-selected {
+      border-radius: 0;
+    }
+
+    &__handle {
+      border-radius: 0;
+    }
+  }
+
+  &__rotate-stem {
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    width: 1px;
+    height: 18px;
+    background: $accent-select;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  &__rotate-handle {
+    position: absolute;
+    top: -26px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 12px;
+    height: 12px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1.5px solid $accent-select;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.18);
+    cursor: grab;
+
+    &:active {
+      cursor: grabbing;
+    }
+  }
+
+  &__handle {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    background: #ffffff;
+    border: 1.5px solid $accent-select;
+    border-radius: 1.5px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.16);
+    pointer-events: auto;
+
+    &--nw {
+      top: -3.5px;
+      left: -3.5px;
+      cursor: nwse-resize;
+    }
+
+    &--ne {
+      top: -3.5px;
+      right: -3.5px;
+      cursor: nesw-resize;
+    }
+
+    &--se {
+      bottom: -3.5px;
+      right: -3.5px;
+      cursor: nwse-resize;
+    }
+
+    &--sw {
+      bottom: -3.5px;
+      left: -3.5px;
+      cursor: nesw-resize;
+    }
+  }
+}

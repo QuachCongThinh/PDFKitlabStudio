@@ -84,7 +84,6 @@ function PageCardVisual({
     </div>
   );
 }
-
 function SortablePageCard({
   page,
   index,
@@ -107,6 +106,8 @@ function SortablePageCard({
     <div
       ref={setNodeRef}
       style={dndStyle}
+      data-selected={isSelected ? 'true' : 'false'}
+      className={isSelected ? 'sortable-item sortable-item--selected' : 'sortable-item'}
       {...attributes}
       {...listeners}
       onClick={(e) => onSelect(page.id, index, e)}
@@ -138,7 +139,7 @@ export default function PageGrid({
   onReorderMulti,
 }) {
   const [activeId, setActiveId] = useState(null);
-  const [overlayPhase, setOverlayPhase] = useState('idle'); // 'idle' | 'collapsing' | 'gathered'
+  const [overlayPhase, setOverlayPhase] = useState('idle');
   const [unfoldMap, setUnfoldMap] = useState(new Map());
 
   const phaseTimerRef = useRef(null);
@@ -156,7 +157,6 @@ export default function PageGrid({
     };
   }, []);
 
-  // Kích hoạt hiệu ứng bung ra sau khi mảng pages đã cập nhật thứ tự mới
   useEffect(() => {
     const movingIds = pendingUnfoldIdsRef.current;
     if (!movingIds || movingIds.size === 0) return;
@@ -214,7 +214,6 @@ export default function PageGrid({
     const overIndex = pages.findIndex((p) => p.id === over.id);
     if (activeIndex === -1 || overIndex === -1) return;
 
-    // Truyền rõ insertAfter theo hướng kéo để kéo ngược về trang đầu (#1) luôn chèn trước thẻ 0
     const insertAfter = overIndex === 0 ? false : activeIndex < overIndex;
 
     pendingUnfoldIdsRef.current = movingIds;

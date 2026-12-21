@@ -1,0 +1,90 @@
+:root,
+[data-theme='light'] {
+    --bg-app: #f4f6f9;
+    --bg-surface: #ffffff;
+    --bg-muted: #f1f5f9;
+    --bg-thumb: #f8fafc;
+    --bg-preview: #eef2f6;
+    --text-main: #0f172a;
+    --text-muted: #475569;
+    --card-filename-color: #0f172a;
+    --card-sub-color: #334155;
+    --border-subtle: #cbd5e1;
+    --backdrop: rgba(15, 23, 42, 0.55);
+}
+
+[data-theme='dark'] {
+    --bg-app: #0f172a;
+    --bg-surface: #1e293b;
+    --bg-muted: #334155;
+    --bg-thumb: #0b1120;
+    --bg-preview: #0b1120;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --card-filename-color: #f8fafc;
+    --card-sub-color: #cbd5e1;
+    --border-subtle: #475569;
+    --backdrop: rgba(2, 6, 23, 0.72);
+}
+
+body {
+    background: var(--bg-app);
+    color: var(--text-main);
+}
+
+.pdf-toolbar,
+.editor-modal,
+.page-preview,
+.page-card {
+    background: var(--bg-surface);
+    color: var(--text-main);
+    border-color: var(--border-subtle);
+}
+
+.page-card__meta {
+    color: var(--card-filename-color) !important;
+}
+
+.page-card__filename {
+    color: var(--card-filename-color) !important;
+    opacity: 1 !important;
+}
+
+.page-card__sub {
+    color: var(--card-sub-color) !important;
+    opacity: 1 !important;
+}
+
+.page-card__thumb-wrap {
+    background: var(--bg-thumb);
+}
+
+.page-preview__body {
+    background: var(--bg-preview);
+}
+
+.editor-modal-backdrop,
+.page-preview-backdrop {
+    background: var(--backdrop);
+}
+
+.sortable-item {
+    border-radius: 10px;
+    outline: none;
+
+    &:focus,
+    &:focus-visible {
+        outline: none;
+    }
+}
+
+.page-card--selected {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+}
+
+.page-card--selected.page-card--dragging {
+    opacity: 0.55;
+    outline-style: dashed;
+}
