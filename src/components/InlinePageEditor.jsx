@@ -16,8 +16,6 @@ import InlineTextStage from './InlineTextStage';
 import '../styles/InlineEditor.scss';
 import '../styles/InlinePageEditor.scss';
 
-const RESIZE_HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
-
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 2.5;
 const ZOOM_STEP = 0.25;
@@ -43,7 +41,6 @@ export default function InlinePageEditor({
   const stageRef = useRef(null);
   const stageImgRef = useRef(null);
   const dragStateRef = useRef(null);
-  const resizeStateRef = useRef(null);
   const panStateRef = useRef(null);
   const zoomRef = useRef(1);
   const zoomAtRef = useRef(null);
@@ -68,7 +65,6 @@ export default function InlinePageEditor({
   const [selectedLayerId, setSelectedLayerId] = useState(null);
   const [editingLayerId, setEditingLayerId] = useState(null);
   const [draggingLayerId, setDraggingLayerId] = useState(null);
-  const [resizingHandle, setResizingHandle] = useState(null);
   const [draftRect, setDraftRect] = useState(null);
 
   const layers = useMemo(() => page.overlays || [], [page.overlays]);
@@ -322,29 +318,6 @@ export default function InlinePageEditor({
     };
   };
 
-  const handleResizeMouseDown = (e, layer, handle) => {
-    if (toolMode === 'pan' || layer.locked) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const rect = stageRef.current?.getBoundingClientRect();
-    if (!rect || rect.width === 0 || rect.height === 0) return;
-
-    selectLayer(layer);
-    setResizingHandle(handle);
-    resizeStateRef.current = {
-      layerId: layer.id,
-      handle,
-      startX: e.clientX,
-      startY: e.clientY,
-      origX: layer.xPercent ?? 0.1,
-      origY: layer.yPercent ?? 0.1,
-      origScaleX: layer.scaleX ?? 1,
-      origScaleY: layer.scaleY ?? 1,
-      rectWidth: rect.width,
-      rectHeight: rect.height,
-    };
-  };
-
   const handleLayerMouseDown = (e, layer) => {
     if (toolMode === 'pan' || editingLayerId === layer.id) return;
     e.stopPropagation();
@@ -400,122 +373,32 @@ export default function InlinePageEditor({
   };
 
   useEffect(() => {
-    if (!draggingLayerId && !resizingHandle) return undefined;
+    if (!draggingLayerId) return undefined;
 
     const onWindowMouseMove = (e) => {
-      if (resizeStateRef.current) {
-        const {
-          layerId,
-          handle,
-          startX,
-          startY,
-          origX,
-          origY,
-          origScaleX,
-          origScaleY,
-          rectWidth,
-          rectHeight,
-        } = resizeStateRef.current;
+      const drag = dragStateRef.current;
+      if (!drag) return;
 
-        const dx = e.clientX - startX;
-        const dy = e.clientY - startY;
-
-        let nextScaleX = origScaleX;
-        let nextScaleY = origScaleY;
-        let nextX = origX;
-        let nextY = origY;
-
-        if (handle.includes('e')) nextScaleX = origScaleX + dx / 90;
-        if (handle.includes('w')) {
-          nextScaleX = origScaleX - dx / 90;
-          nextX = origX + dx / rectWidth;
-        }
-        if (handle.includes('s')) nextScaleY = origScaleY + dy / 45;
-        if (handle.includes('n')) {
-          nextScaleY = origScaleY - dy / 45;
-          nextY = origY + dy / rectHeight;
-        }
-
-        if (handle.length === 2 && !e.shiftKey) {
-          const delta = Math.abs(dx) >= Math.abs(dy) ? dx / 90 : dy / 45;
-          const uniform = Math.max(0.35, Math.min(5, Number((origScaleX + delta).toFixed(2))));
-          onUpdateLayer(
-            page.id,
-            layerId,
-            {
-              xPercent: Math.max(0, Math.min(0.95, nextX)),
-              yPercent: Math.max(0, Math.min(0.95, nextY)),
-              scaleX: uniform,
-              scaleY: uniform,
-            },
-            { recordHistory: false }
-          );
-          return;
-        }
-
-        onUpdateLayer(
-          page.id,
-          layerId,
-          {
-            xPercent: Math.max(0, Math.min(0.95, nextX)),
-            yPercent: Math.max(0, Math.min(0.95, nextY)),
-            scaleX: Math.max(0.35, Math.min(6, Number(nextScaleX.toFixed(2)))),
-            scaleY: Math.max(0.35, Math.min(6, Number(nextScaleY.toFixed(2)))),
-          },
-          { recordHistory: false }
-        );
-        return;
-      }
-
-      if (dragStateRef.current) {
-        const {
-          layerId,
-          startX,
-          startY,
-          origXPercent,
-          origYPercent,
-          rectWidth,
-          rectHeight,
-        } = dragStateRef.current;
-
-        onUpdateLayer(
-          page.id,
-          layerId,
-          {
-            xPercent: Math.max(
-              0,
-              Math.min(0.95, origXPercent + (e.clientX - startX) / rectWidth)
-            ),
-            yPercent: Math.max(
-              0,
-              Math.min(0.95, origYPercent + (e.clientY - startY) / rectHeight)
-            ),
-          },
-          { recordHistory: false }
-        );
-      }
+      onUpdateLayer(
+        page.id,
+        drag.layerId,
+        {
+          xPercent: Math.max(
+            0,
+            Math.min(0.95, drag.origXPercent + (e.clientX - drag.startX) / drag.rectWidth)
+          ),
+          yPercent: Math.max(
+            0,
+            Math.min(0.95, drag.origYPercent + (e.clientY - drag.startY) / drag.rectHeight)
+          ),
+        },
+        { recordHistory: false }
+      );
     };
 
     const onWindowMouseUp = () => {
-      const resizeInfo = resizeStateRef.current;
       const dragInfo = dragStateRef.current;
-
-      if (resizeInfo) {
-        const currentLayer = (page.overlays || []).find((l) => l.id === resizeInfo.layerId);
-        if (currentLayer) {
-          onUpdateLayer(
-            page.id,
-            resizeInfo.layerId,
-            {
-              xPercent: currentLayer.xPercent,
-              yPercent: currentLayer.yPercent,
-              scaleX: currentLayer.scaleX,
-              scaleY: currentLayer.scaleY,
-            },
-            { recordHistory: true }
-          );
-        }
-      } else if (dragInfo) {
+      if (dragInfo) {
         const currentLayer = (page.overlays || []).find((l) => l.id === dragInfo.layerId);
         if (currentLayer) {
           onUpdateLayer(
@@ -530,9 +413,7 @@ export default function InlinePageEditor({
         }
       }
 
-      resizeStateRef.current = null;
       dragStateRef.current = null;
-      setResizingHandle(null);
       setDraggingLayerId(null);
     };
 
@@ -542,7 +423,7 @@ export default function InlinePageEditor({
       window.removeEventListener('mousemove', onWindowMouseMove);
       window.removeEventListener('mouseup', onWindowMouseUp);
     };
-  }, [draggingLayerId, resizingHandle, onUpdateLayer, page.id, page.overlays]);
+  }, [draggingLayerId, onUpdateLayer, page.id, page.overlays]);
 
   const handleStageMouseMove = (e) => {
     if (panStateRef.current) {
@@ -806,41 +687,6 @@ export default function InlinePageEditor({
 
                 return null;
               })}
-
-              {/* {selectedLayer?.type === 'text' && !selectedLayer.locked && editingLayerId !== selectedLayer.id && (
-                <div
-                  className="inline-editor__layer inline-editor__layer--text is-selected"
-                  style={{
-                    position: 'absolute',
-                    left: `${selectedLayer.xPercent * 100}%`,
-                    top: `${selectedLayer.yPercent * 100}%`,
-                    color: 'transparent',
-                    fontSize: `${selectedLayer.fontSize || 14}px`,
-                    fontWeight: selectedLayer.bold ? 700 : 400,
-                    pointerEvents: 'none',
-                    transform: [
-                      selectedLayer.watermark ? 'rotate(-38deg)' : '',
-                      selectedLayer.scaleX || selectedLayer.scaleY
-                        ? `scale(${selectedLayer.scaleX ?? 1}, ${selectedLayer.scaleY ?? 1})`
-                        : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ') || 'none',
-                    transformOrigin: 'top left',
-                  }}
-                >
-                  {selectedLayer.text || ' '}
-                  {RESIZE_HANDLES.map((handle) => (
-                    <span
-                      key={handle}
-                      className={`inline-editor__handle inline-editor__handle--${handle}`}
-                      style={{ pointerEvents: 'auto' }}
-                      onMouseDown={(e) => handleResizeMouseDown(e, selectedLayer, handle)}
-                    />
-                  ))}
-                </div>
-              )} */}
-
               {draftRect && (
                 <div
                   className="inline-editor__draft-rect"

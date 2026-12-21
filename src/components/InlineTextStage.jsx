@@ -361,9 +361,8 @@ export default function InlineTextStage({
               lineHeight: 1.2,
               cursor: isDragging ? 'grabbing' : 'grab',
               border: isSelected ? `${1.5 * invSx}px solid #2563eb` : '1px solid transparent',
-              borderRadius: '0px',
-              outline: 'none',
               borderRadius: '3px',
+              outline: 'none',
               zIndex: isSelected ? 32 : 26,
             }}
             onMouseDown={(e) => beginDragLayer(e, layer)}
