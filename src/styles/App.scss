@@ -208,3 +208,56 @@
     }
   }
 }
+
+.pdf-app__status-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.pdf-app__status-sep {
+  opacity: 0.45;
+}
+
+.pdf-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--bg-muted, #f1f5f9);
+  color: var(--text-muted, #475569);
+  border: 1px solid var(--border-subtle, #cbd5e1);
+
+  &--selected {
+    background: #dbeafe;
+    color: #1d4ed8;
+    border-color: #93c5fd;
+  }
+}
+
+.runtime-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid transparent;
+
+  &--web {
+    background: #e0f2fe;
+    color: #0369a1;
+    border-color: #7dd3fc;
+  }
+
+  &--electron {
+    background: #eef2ff;
+    color: #3730a3;
+    border-color: #a5b4fc;
+  }
+}
