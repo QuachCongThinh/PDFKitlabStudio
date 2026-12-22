@@ -15,7 +15,11 @@ export async function analyzePdfPage(pdfDoc, pageIndex, scale = 0.4) {
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  await page.render({ canvasContext: ctx, viewport }).promise;
+  try {
+    await page.render({ canvasContext: ctx, viewport }).promise;
+  } catch (err) {
+    console.warn(`[blankDetector] Lỗi render trang ${pageIndex + 1}:`, err);
+  }
 
   const marginX = Math.floor(canvas.width * 0.04);
   const marginY = Math.floor(canvas.height * 0.04);
