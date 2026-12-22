@@ -271,6 +271,38 @@ ipcMain.handle('fs:writeFileBase64', async (_event, filePath, base64Data) => {
   return { ok: true, filePath };
 });
 
+ipcMain.handle('pdf:overwrite-file', async (_event, payload = {}) => {
+  const rawPath = String(payload.filePath || '').trim();
+  const base64Data = String(payload.base64 || '');
+
+  if (!rawPath) {
+    return { ok: false, error: 'Thiếu đường dẫn file PDF cần lưu đè.' };
+  }
+
+  const targetPath = path.resolve(rawPath);
+  if (path.extname(targetPath).toLowerCase() !== '.pdf') {
+    return { ok: false, error: 'Đường dẫn không phải file .pdf hợp lệ.' };
+  }
+  if (!base64Data) {
+    return { ok: false, error: 'Dữ liệu PDF rỗng.' };
+  }
+
+  const tempPath = `${targetPath}.qct-tmp-${process.pid}-${Date.now()}`;
+  try {
+    const buffer = Buffer.from(base64Data, 'base64');
+    await fs.promises.writeFile(tempPath, buffer);
+    await fs.promises.rename(tempPath, targetPath);
+    return { ok: true, filePath: targetPath };
+  } catch (err) {
+    await fs.promises.rm(tempPath, { force: true }).catch(() => { });
+    const code = err?.code ? ` (${err.code})` : '';
+    return {
+      ok: false,
+      error: `${err?.message || String(err)}${code}`,
+    };
+  }
+});
+
 ipcMain.handle('pdf:compressExternal', async (_event, { inputBase64, preset = 'ebook' }) => {
   const allowedPresets = new Set(['screen', 'ebook', 'printer', 'prepress']);
   const safePreset = allowedPresets.has(preset) ? preset : 'ebook';

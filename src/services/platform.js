@@ -57,9 +57,11 @@ export async function openPdfSources({ multiple = true } = {}) {
         if (!files?.length) return [];
         const out = [];
         for (const f of files) {
+            if (!f?.path) continue;
             const base64 = await window.electronAPI.readFileBase64(f.path);
             out.push({
                 name: f.name,
+                path: f.path,
                 bytes: base64ToUint8Array(base64),
             });
         }
@@ -77,6 +79,7 @@ export async function openPdfSources({ multiple = true } = {}) {
         const buffer = await file.arrayBuffer();
         out.push({
             name: file.name,
+            path: null,
             bytes: new Uint8Array(buffer),
         });
     }
@@ -88,6 +91,7 @@ export async function openImageSource() {
         const img = await window.electronAPI.openImageDialog();
         if (!img) return null;
         return {
+            path: img.path || null,
             name: img.name,
             mime: img.mime || 'image/png',
             base64: img.base64,
@@ -109,6 +113,27 @@ export async function openImageSource() {
         base64,
         bytes: base64ToUint8Array(base64),
     };
+}
+
+export async function overwritePdfFile(filePath, bytes) {
+    if (!isElectronApp() || !filePath) {
+        return { ok: false, error: 'Không hỗ trợ lưu đè trực tiếp trên môi trường này.' };
+    }
+
+    const finalBytes = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    const base64 = uint8ArrayToBase64(finalBytes);
+    const api = window.electronAPI;
+
+    if (typeof api.overwritePdfFile === 'function') {
+        return api.overwritePdfFile({ filePath, base64 });
+    }
+
+    if (typeof api.writeFileBase64 === 'function') {
+        const res = await api.writeFileBase64(filePath, base64);
+        return { ok: true, filePath: res?.filePath || filePath };
+    }
+
+    return { ok: false, error: 'Chưa cấu hình IPC overwritePdfFile trong Electron.' };
 }
 
 export async function savePdfBytes(bytes, defaultName = 'pdf-edited.pdf') {
@@ -135,10 +160,14 @@ export async function savePdfBytes(bytes, defaultName = 'pdf-edited.pdf') {
 }
 
 export async function compressExternalWithGhostscript(base64, preset = 'ebook') {
-    if (!isElectronApp() || !window.electronAPI?.compressPdfExternal) {
+    const api = window.electronAPI;
+    if (!isElectronApp() || !api?.compressPdfExternal) {
         return null;
     }
-    return window.electronAPI.compressPdfExternal(base64, preset);
+    if (api.compressPdfExternal.length >= 2) {
+        return api.compressPdfExternal(base64, preset);
+    }
+    return api.compressPdfExternal({ inputBase64: base64, preset });
 }
 
 export async function readElectronFont(key) {

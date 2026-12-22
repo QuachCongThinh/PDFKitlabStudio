@@ -7,36 +7,37 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-  border-bottom: 1px solid $border-default;
+  gap: 6px;
+  padding: 8px 12px;
+  background: linear-gradient(180deg, var(--bg-surface, #ffffff) 0%, var(--bg-thumb, #f8fafc) 100%);
+  border-bottom: 1px solid var(--border-subtle, $border-default);
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
-  color: $text-primary;
+  color: var(--text-main, $text-primary);
+  overflow: visible;
 
   &__group {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
-    padding: 3px;
+    gap: 4px;
+    padding: 2px;
     border-radius: $radius-lg;
-    background: rgba(241, 245, 249, 0.85);
-    border: 1px solid $border-subtle;
+    background: var(--bg-muted, rgba(241, 245, 249, 0.85));
+    border: 1px solid var(--border-subtle, $border-subtle);
+    min-width: 0;
   }
 
   &__divider {
     width: 1px;
-    height: 24px;
-    background: linear-gradient(180deg,
-        transparent,
-        $border-default 20%,
-        $border-default 80%,
-        transparent);
+    height: 22px;
+    background: var(--border-subtle, $border-default);
     margin: 0 2px;
+    flex-shrink: 0;
   }
 
   &__spacer {
-    flex: 1;
+    flex: 1 1 auto;
+    min-width: 4px;
   }
 
   &__btn {
@@ -44,228 +45,123 @@
     overflow: hidden;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 11px;
-    background: linear-gradient(180deg, #ffffff 0%, #eef2f6 100%);
-    color: $text-primary;
-    border: 1px solid #cbd5e1;
+    gap: 5px;
+    padding: 5px 9px;
+    background: linear-gradient(180deg, var(--bg-surface, #ffffff) 0%, var(--bg-muted, #eef2f6) 100%);
+    color: var(--text-main, $text-primary);
+    border: 1px solid var(--border-subtle, #cbd5e1);
     border-radius: $radius-md;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.9),
-      0 1px 2px rgba(15, 23, 42, 0.06);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
     cursor: pointer;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 500;
+    white-space: nowrap;
     user-select: none;
     transition:
-      transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 0.18s ease,
-      background 0.18s ease,
-      border-color 0.18s ease,
-      color 0.18s ease;
-
-    // Hiệu ứng ánh sáng quét nhẹ khi hover
-    &::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(115deg,
-          transparent 25%,
-          rgba(255, 255, 255, 0.42) 50%,
-          transparent 75%);
-      transform: translateX(-130%);
-      transition: transform 0.52s ease;
-      pointer-events: none;
-    }
+      transform 0.12s ease,
+      box-shadow 0.15s ease,
+      background 0.15s ease,
+      border-color 0.15s ease;
 
     &:hover:not(:disabled) {
       transform: translateY(-1px);
-      background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
-      border-color: #94a3b8;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 1),
-        0 4px 10px rgba(15, 23, 42, 0.1);
-
-      &::after {
-        transform: translateX(130%);
-      }
+      border-color: $border-input;
     }
 
     &:active:not(:disabled) {
-      transform: translateY(0) scale(0.97);
-      box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.14);
-    }
-
-    &:focus-visible {
-      outline: 2px solid $accent-select;
-      outline-offset: 2px;
+      transform: translateY(0) scale(0.98);
     }
 
     &:disabled {
       opacity: 0.48;
-      background: #f1f5f9;
-      border-color: #e2e8f0;
-      color: $text-muted;
-      box-shadow: none;
       cursor: not-allowed;
       transform: none;
     }
 
-    // Nút chính: Mở / Gộp PDF, Chỉnh sửa
     &--primary {
       background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
       border-color: #1e40af;
       color: #ffffff;
-      padding: 6px 13px;
       font-weight: 600;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.28),
-        0 2px 6px rgba(29, 78, 216, 0.28);
-
-      &:hover:not(:disabled) {
-        background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
-        border-color: #1d4ed8;
-        box-shadow:
-          inset 0 1px 0 rgba(255, 255, 255, 0.35),
-          0 6px 14px rgba(29, 78, 216, 0.36);
-      }
-
-      &:active:not(:disabled) {
-        background: #1e40af;
-      }
     }
 
-    // Nút phụ có sắc xanh thông tin: Nén PDF / Xoay
     &--info {
       background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
       border-color: #38bdf8;
       color: #0369a1;
       font-weight: 600;
-
-      &:hover:not(:disabled) {
-        background: linear-gradient(180deg, #bae6fd 0%, #7dd3fc 100%);
-        border-color: #0284c7;
-        color: #0c4a6e;
-      }
     }
 
-    // Nút tách file: Indigo/Violet tách biệt với Nén & Xuất
     &--split {
       background: linear-gradient(180deg, #eef2ff 0%, #e0e7ff 100%);
       border-color: #818cf8;
       color: #3730a3;
       font-weight: 600;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.8),
-        0 1px 4px rgba(79, 70, 229, 0.14);
-
-      &:hover:not(:disabled) {
-        background: linear-gradient(180deg, #e0e7ff 0%, #c7d2fe 100%);
-        border-color: #4f46e5;
-        color: #312e81;
-        box-shadow:
-          inset 0 1px 0 rgba(255, 255, 255, 0.95),
-          0 5px 12px rgba(79, 70, 229, 0.24);
-      }
-
-      &:active:not(:disabled) {
-        background: #c7d2fe;
-      }
     }
 
-    // Nút xóa / nguy hiểm: Xóa chọn
     &--danger {
       background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
       border-color: #b91c1c;
       color: #ffffff;
       font-weight: 600;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.22),
-        0 2px 6px rgba(220, 38, 38, 0.24);
-
-      &:hover:not(:disabled) {
-        background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
-        border-color: #991b1b;
-        box-shadow:
-          inset 0 1px 0 rgba(255, 255, 255, 0.3),
-          0 6px 14px rgba(220, 38, 38, 0.34);
-      }
     }
 
-    // Nút cảnh báo: Xóa trang trắng
     &--warn {
       background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
       border-color: #b45309;
       color: #ffffff;
       font-weight: 600;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.26),
-        0 2px 6px rgba(217, 119, 6, 0.25);
-
-      &:hover:not(:disabled) {
-        background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
-        border-color: #92400e;
-        box-shadow:
-          inset 0 1px 0 rgba(255, 255, 255, 0.35),
-          0 6px 14px rgba(217, 119, 6, 0.35);
-      }
     }
 
-    // Nút xuất file: Xuất PDF
     &--success {
       background: linear-gradient(180deg, #10b981 0%, #047857 100%);
       border-color: #065f46;
       color: #ffffff;
-      padding: 6px 14px;
       font-weight: 700;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.26),
-        0 2px 8px rgba(4, 120, 87, 0.3);
-
-      &:hover:not(:disabled) {
-        background: linear-gradient(180deg, #34d399 0%, #047857 100%);
-        border-color: #064e3b;
-        box-shadow:
-          inset 0 1px 0 rgba(255, 255, 255, 0.35),
-          0 6px 16px rgba(4, 120, 87, 0.4);
-      }
-    }
-  }
-
-  &__slider {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 6px;
-    font-size: 12px;
-    font-weight: 500;
-    color: $text-secondary;
-
-    input[type='range'] {
-      accent-color: $accent-primary;
-      cursor: pointer;
     }
   }
 
   &__select {
-    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-    color: $text-primary;
-    border: 1px solid $border-default;
+    background: var(--bg-surface, #ffffff);
+    color: var(--text-main, $text-primary);
+    border: 1px solid var(--border-subtle, $border-default);
     border-radius: $radius-md;
-    padding: 6px 10px;
-    font-size: 13px;
+    padding: 5px 8px;
+    font-size: 12.5px;
     font-weight: 500;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    max-width: 150px;
     cursor: pointer;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
 
-    &:hover {
-      border-color: $border-input;
+  @media (max-width: 1180px) {
+    gap: 5px;
+    padding: 7px 10px;
+
+    &__btn {
+      padding: 5px 8px;
+      font-size: 12px;
+    }
+  }
+
+  @media (max-width: 960px) {
+
+    &__divider,
+    &__spacer {
+      display: none;
     }
 
-    &:focus-visible {
-      outline: 2px solid $accent-select;
-      outline-offset: 1px;
+    &__group:last-child {
+      margin-left: auto;
+    }
+  }
+
+  @media (max-width: 720px) {
+    &__num {
+      display: none;
+    }
+
+    &__select {
+      max-width: 112px;
     }
   }
 }
@@ -285,11 +181,11 @@
 }
 
 .blank-popover {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
+  position: fixed;
+  top: 56px;
   z-index: 60;
   width: 256px;
+  max-width: calc(100vw - 24px);
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid var(--border-subtle, #cbd5e1);

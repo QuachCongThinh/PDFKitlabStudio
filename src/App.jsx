@@ -30,7 +30,6 @@ import {
   compressExternalWithGhostscript,
   readElectronFont,
 } from './services/platform';
-import './styles/App.scss';
 
 const HISTORY_LIMIT = 30;
 const AUTHOR_CREDIT = {
@@ -50,6 +49,7 @@ export default function App() {
   const [hiResSrc, setHiResSrc] = useState(null);
   const [previewPageId, setPreviewPageId] = useState(null);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [hasDirtyChanges, setHasDirtyChanges] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const isElectron = isElectronApp();
 
@@ -62,6 +62,8 @@ export default function App() {
 
   const hiResCacheRef = useRef(new Map());
   const sourceBuffersRef = useRef(new Map());
+  const sourcePathsRef = useRef(new Map());
+  const primarySourceKeyRef = useRef(null);
   const fontBuffersRef = useRef(new Map());
   const externalKeysRef = useRef(new Set());
 
@@ -73,6 +75,30 @@ export default function App() {
     return s;
   }, [pages, inkThreshold]);
 
+  const activeSourceKeys = useMemo(
+    () => new Set(pages.map((p) => p.sourceKey).filter(Boolean)),
+    [pages]
+  );
+
+  const targetSavePath = useMemo(() => {
+    if (!isElectron || pages.length === 0) return null;
+    if (activeSourceKeys.size === 1) {
+      const onlyKey = activeSourceKeys.values().next().value;
+      return sourcePathsRef.current.get(onlyKey) || null;
+    }
+    const primaryKey = primarySourceKeyRef.current;
+    return primaryKey ? sourcePathsRef.current.get(primaryKey) || null : null;
+  }, [isElectron, pages.length, activeSourceKeys]);
+
+  const hasOverlayEdits = useMemo(
+    () => pages.some((p) => (p.overlays?.length || 0) > 0),
+    [pages]
+  );
+
+  const canSaveInPlace = Boolean(
+    isElectron && pages.length > 0 && targetSavePath && !hasOverlayEdits
+  );
+
   const editingIndex = useMemo(
     () => pages.findIndex((p) => p.id === editingPageId),
     [pages, editingPageId]
@@ -80,7 +106,7 @@ export default function App() {
   const editingPage = editingIndex >= 0 ? pages[editingIndex] : null;
 
   const commitPages = useCallback((updater, options = {}) => {
-    const { recordHistory = true, statusText } = options;
+    const { recordHistory = true, statusText, markDirty = true } = options;
     const prev = pagesRef.current;
     const next = typeof updater === 'function' ? updater(prev) : updater;
     if (next === prev) return;
@@ -92,6 +118,7 @@ export default function App() {
       }));
     }
 
+    if (markDirty) setHasDirtyChanges(true);
     pagesRef.current = next;
     setPages(next);
     if (statusText) setStatus(statusText);
@@ -116,6 +143,7 @@ export default function App() {
     setHistory(nextHistory);
     pagesRef.current = previous;
     setPages(previous);
+    setHasDirtyChanges(nextHistory.past.length > minHistoryPastRef.current);
     setEditingPageId((currId) =>
       currId && !previous.some((p) => p.id === currId) ? null : currId
     );
@@ -138,17 +166,92 @@ export default function App() {
     setHistory(nextHistory);
     pagesRef.current = nextPages;
     setPages(nextPages);
+    setHasDirtyChanges(true);
     setEditingPageId((currId) =>
       currId && !nextPages.some((p) => p.id === currId) ? null : currId
     );
     setStatus('Đã làm lại (Redo).');
   }, []);
 
+  const ensureSystemFonts = async () => {
+    if (!isElectronApp()) return fontBuffersRef.current;
+    const keys = ['times', 'timesBold', 'arial', 'calibri'];
+    for (const key of keys) {
+      if (fontBuffersRef.current.has(key)) continue;
+      const res = await readElectronFont(key);
+      if (res?.ok && res.base64) {
+        fontBuffersRef.current.set(key, base64ToUint8Array(res.base64));
+      }
+    }
+    return fontBuffersRef.current;
+  };
+
+  const formatMb = (bytes) => `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+
+  const handleSaveInPlace = useCallback(async () => {
+    if (!canSaveInPlace || !targetSavePath) return;
+
+    setBusy(true);
+    try {
+      setStatus('Đang lưu đè trực tiếp vào file PDF đang mở...');
+      const fontBuffers = await ensureSystemFonts();
+      const finalBytes = await buildPdfFromPages(
+        pagesRef.current,
+        sourceBuffersRef.current,
+        {
+          optimize: true,
+          fontBuffers,
+        }
+      );
+
+      const api = window.electronAPI;
+      if (!api?.overwritePdfFile) {
+        throw new Error('Chưa cấu hình IPC overwritePdfFile trong Electron.');
+      }
+
+      const res = await api.overwritePdfFile({
+        filePath: targetSavePath,
+        base64: uint8ArrayToBase64(finalBytes),
+      });
+
+      if (!res?.ok) {
+        throw new Error(res?.error || 'Không thể ghi đè file PDF.');
+      }
+
+      const targetKey =
+        activeSourceKeys.size === 1
+          ? activeSourceKeys.values().next().value
+          : primarySourceKeyRef.current;
+      if (targetKey) {
+        sourceBuffersRef.current.set(targetKey, finalBytes);
+        sourcePathsRef.current.set(targetKey, res.filePath || targetSavePath);
+      }
+
+      setHasDirtyChanges(false);
+      setStatus(
+        `Đã lưu đè: ${res.filePath || targetSavePath} (${formatMb(finalBytes.byteLength)})`
+      );
+    } catch (err) {
+      alert(`Lỗi khi lưu đè PDF: ${err.message}`);
+      setStatus('Có lỗi khi lưu đè file.');
+    } finally {
+      setBusy(false);
+    }
+  }, [canSaveInPlace, targetSavePath, activeSourceKeys]);
+
   useEffect(() => {
     const onKeyDown = (e) => {
       if (editingPage || previewPageId || aboutOpen || busy) return;
       const tag = e.target?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        if (canSaveInPlace) {
+          e.preventDefault();
+          handleSaveInPlace();
+        }
+        return;
+      }
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
@@ -165,7 +268,18 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [editingPage, previewPageId, aboutOpen, busy, canUndo, canRedo, handleUndo, handleRedo]);
+  }, [
+    editingPage,
+    previewPageId,
+    aboutOpen,
+    busy,
+    canSaveInPlace,
+    handleSaveInPlace,
+    canUndo,
+    canRedo,
+    handleUndo,
+    handleRedo,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
@@ -218,11 +332,20 @@ export default function App() {
       setBusy(true);
       try {
         const addedPages = [];
-        for (const f of files) {
+        const wasEmpty = pagesRef.current.length === 0;
+
+        for (let fIdx = 0; fIdx < files.length; fIdx++) {
+          const f = files[fIdx];
           setStatus(`Đang đọc ${f.name}...`);
           const bytes = f.bytes;
           const sourceKey = `${f.name}_${Date.now()}_${Math.random()}`;
           sourceBuffersRef.current.set(sourceKey, bytes);
+          if (f.path) {
+            sourcePathsRef.current.set(sourceKey, f.path);
+            if (wasEmpty && fIdx === 0 && !primarySourceKeyRef.current) {
+              primarySourceKeyRef.current = sourceKey;
+            }
+          }
 
           const pdfDoc = await loadPdfDocument(bytes);
           const filePages = [];
@@ -287,7 +410,6 @@ export default function App() {
             ? `${prefix} ${addedPages.length} trang (${failedCount} trang scan không giải mã được XObject trên Web).`
             : `${prefix} ${addedPages.length} trang.`;
 
-        const wasEmpty = pagesRef.current.length === 0;
         commitPages(
           (prev) => {
             if (insertAtIndex === null || insertAtIndex < 0) {
@@ -297,11 +419,12 @@ export default function App() {
             copy.splice(insertAtIndex, 0, ...addedPages);
             return copy;
           },
-          { recordHistory: false, statusText }
+          { recordHistory: false, statusText, markDirty: !wasEmpty }
         );
         if (wasEmpty) {
           minHistoryPastRef.current = 0;
           setHistory({ past: [], future: [] });
+          setHasDirtyChanges(false);
         }
       } catch (err) {
         alert(`Lỗi khi đọc PDF: ${err.message}`);
@@ -404,7 +527,7 @@ export default function App() {
         copy.splice(insertIdx, 0, newPage);
         return copy;
       },
-      { recordHistory: false, statusText: `Đã chèn ảnh ${img.name}` }
+      { recordHistory: false, statusText: `Đã chèn ảnh ${img.name}`, markDirty: true }
     );
     if (wasEmpty) {
       minHistoryPastRef.current = 0;
@@ -494,6 +617,7 @@ export default function App() {
     commitPages(next, {
       recordHistory: true,
       statusText: 'Đã sắp xếp lại thứ tự trang.',
+      markDirty: true,
     });
 
     const nextSelected = new Set(movingItems.map((p) => p.id));
@@ -511,7 +635,7 @@ export default function App() {
         prev.map((p) =>
           selectedIds.has(p.id) ? { ...p, rotation: ((p.rotation || 0) + 90) % 360 } : p
         ),
-      { recordHistory: true, statusText: 'Đã xoay trang đã chọn.' }
+      { recordHistory: true, statusText: 'Đã xoay trang đã chọn.', markDirty: true }
     );
   };
 
@@ -521,14 +645,14 @@ export default function App() {
         prev.map((p) =>
           p.id === pageId ? { ...p, rotation: ((p.rotation || 0) + 90) % 360 } : p
         ),
-      { recordHistory: true, statusText: 'Đã xoay trang 90°.' }
+      { recordHistory: true, statusText: 'Đã xoay trang 90°.', markDirty: true }
     );
   };
 
   const handleDeleteSelected = () => {
     commitPages(
       (prev) => prev.filter((p) => !selectedIds.has(p.id)),
-      { recordHistory: true, statusText: 'Đã xóa trang đã chọn.' }
+      { recordHistory: true, statusText: 'Đã xóa trang đã chọn.', markDirty: true }
     );
     if (selectedIds.has(editingPageId)) setEditingPageId(null);
     setSelectedIds(new Set());
@@ -539,7 +663,7 @@ export default function App() {
     const count = blankIdSet.size;
     commitPages(
       (prev) => prev.filter((p) => !blankIdSet.has(p.id)),
-      { recordHistory: true, statusText: `Đã xóa tự động ${count} trang trắng.` }
+      { recordHistory: true, statusText: `Đã xóa tự động ${count} trang trắng.`, markDirty: true }
     );
     if (blankIdSet.has(editingPageId)) setEditingPageId(null);
     setSelectedIds(new Set());
@@ -548,7 +672,7 @@ export default function App() {
   const handleAutoSort = (mode) => {
     commitPages(
       (prev) => autoSortPages(prev, mode),
-      { recordHistory: true, statusText: `Đã sắp xếp tự động (${mode}).` }
+      { recordHistory: true, statusText: `Đã sắp xếp tự động (${mode}).`, markDirty: true }
     );
   };
 
@@ -570,7 +694,7 @@ export default function App() {
           prev.map((p) =>
             p.id === pageId ? { ...p, overlays: [...(p.overlays || []), layer] } : p
           ),
-        { recordHistory: true, statusText: 'Đã thêm lớp chỉnh sửa.' }
+        { recordHistory: true, statusText: 'Đã thêm lớp chỉnh sửa.', markDirty: true }
       );
     },
     [commitPages]
@@ -591,7 +715,7 @@ export default function App() {
               }
               : p
           ),
-        { recordHistory }
+        { recordHistory, markDirty: true }
       );
     },
     [commitPages]
@@ -606,26 +730,11 @@ export default function App() {
               ? { ...p, overlays: (p.overlays || []).filter((l) => l.id !== layerId) }
               : p
           ),
-        { recordHistory: true, statusText: 'Đã xóa lớp chỉnh sửa.' }
+        { recordHistory: true, statusText: 'Đã xóa lớp chỉnh sửa.', markDirty: true }
       );
     },
     [commitPages]
   );
-
-  const ensureSystemFonts = async () => {
-    if (!isElectronApp()) return fontBuffersRef.current;
-    const keys = ['times', 'timesBold', 'arial', 'calibri'];
-    for (const key of keys) {
-      if (fontBuffersRef.current.has(key)) continue;
-      const res = await readElectronFont(key);
-      if (res?.ok && res.base64) {
-        fontBuffersRef.current.set(key, base64ToUint8Array(res.base64));
-      }
-    }
-    return fontBuffersRef.current;
-  };
-
-  const formatMb = (bytes) => `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 
   const handleSplitSelected = async () => {
     const allPages = pagesRef.current;
@@ -683,8 +792,8 @@ export default function App() {
     if (!pagesRef.current.length) return;
     setBusy(true);
     try {
-      const activeSourceKeys = new Set(pagesRef.current.map((p) => p.sourceKey));
-      const originalTotalBytes = Array.from(activeSourceKeys).reduce(
+      const currentSourceKeys = new Set(pagesRef.current.map((p) => p.sourceKey));
+      const originalTotalBytes = Array.from(currentSourceKeys).reduce(
         (sum, key) => sum + (sourceBuffersRef.current.get(key)?.byteLength || 0),
         0
       );
@@ -713,12 +822,12 @@ export default function App() {
         }
 
         if (originalTotalBytes > 0 && finalBytes.byteLength >= originalTotalBytes) {
-          const firstKey = activeSourceKeys.values().next().value;
+          const firstKey = currentSourceKeys.values().next().value;
           const firstBuf = firstKey ? sourceBuffersRef.current.get(firstKey) : null;
           const hasEdits = pagesRef.current.some(
             (p) => (p.overlays?.length || 0) > 0 || ((p.rotation || 0) % 360) !== 0
           );
-          if (!hasEdits && activeSourceKeys.size === 1 && firstBuf) {
+          if (!hasEdits && currentSourceKeys.size === 1 && firstBuf) {
             finalBytes = firstBuf;
             setStatus(
               `File gốc đã nén chặt (${formatMb(originalTotalBytes)}), giữ nguyên bản gốc.`
@@ -749,6 +858,7 @@ export default function App() {
       const defaultName = compress ? 'pdf-compressed.pdf' : 'pdf-edited.pdf';
       const saveRes = await savePdfBytes(finalBytes, defaultName);
       if (saveRes.saved) {
+        setHasDirtyChanges(false);
         setStatus(`Đã lưu tại: ${saveRes.target} (${formatMb(finalBytes.byteLength)})`);
       } else {
         setStatus('Đã hủy lưu file.');
@@ -780,6 +890,9 @@ export default function App() {
         onSplit={handleSplitSelected}
         onCompress={() => exportPdf(true)}
         onExport={() => exportPdf(false)}
+        canSaveInPlace={canSaveInPlace}
+        hasDirtyChanges={hasDirtyChanges}
+        onSaveInPlace={handleSaveInPlace}
         canUndo={canUndo}
         canRedo={canRedo}
         onUndo={handleUndo}
@@ -807,8 +920,8 @@ export default function App() {
               }`}
             title={
               isElectron
-                ? 'Đang chạy bản đóng gói Electron (có thể truy cập font & công cụ hệ thống)'
-                : 'Đang chạy bản Web trên trình duyệt'
+                ? 'Đang chạy bản đóng gói Electron (có thể lưu đè file gốc & dùng font hệ thống)'
+                : 'Đang chạy bản Web trên trình duyệt (không thể lưu đè trực tiếp file trên đĩa)'
             }
           >
             {isElectron ? <Monitor size={12} /> : <Globe size={12} />}
