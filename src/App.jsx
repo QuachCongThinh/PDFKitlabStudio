@@ -58,6 +58,7 @@ export default function App() {
   pagesRef.current = pages;
   const historyRef = useRef(history);
   historyRef.current = history;
+  const minHistoryPastRef = useRef(0);
 
   const hiResCacheRef = useRef(new Map());
   const sourceBuffersRef = useRef(new Map());
@@ -96,12 +97,12 @@ export default function App() {
     if (statusText) setStatus(statusText);
   }, []);
 
-  const canUndo = history.past.length > 0;
+  const canUndo = history.past.length > minHistoryPastRef.current;
   const canRedo = history.future.length > 0;
 
   const handleUndo = useCallback(() => {
     const { past, future } = historyRef.current;
-    if (!past.length) return;
+    if (past.length <= minHistoryPastRef.current) return;
 
     const previous = past[past.length - 1];
     const current = pagesRef.current;
@@ -142,6 +143,29 @@ export default function App() {
     );
     setStatus('Đã làm lại (Redo).');
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (editingPage || previewPageId || aboutOpen || busy) return;
+      const tag = e.target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          if (canRedo) handleRedo();
+        } else if (canUndo) {
+          handleUndo();
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        if (canRedo) handleRedo();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editingPage, previewPageId, aboutOpen, busy, canUndo, canRedo, handleUndo, handleRedo]);
 
   useEffect(() => {
     let cancelled = false;
@@ -263,6 +287,7 @@ export default function App() {
             ? `${prefix} ${addedPages.length} trang (${failedCount} trang scan không giải mã được XObject trên Web).`
             : `${prefix} ${addedPages.length} trang.`;
 
+        const wasEmpty = pagesRef.current.length === 0;
         commitPages(
           (prev) => {
             if (insertAtIndex === null || insertAtIndex < 0) {
@@ -272,8 +297,12 @@ export default function App() {
             copy.splice(insertAtIndex, 0, ...addedPages);
             return copy;
           },
-          { recordHistory: true, statusText }
+          { recordHistory: false, statusText }
         );
+        if (wasEmpty) {
+          minHistoryPastRef.current = 0;
+          setHistory({ past: [], future: [] });
+        }
       } catch (err) {
         alert(`Lỗi khi đọc PDF: ${err.message}`);
         setStatus('Có lỗi khi đọc file.');
@@ -315,7 +344,6 @@ export default function App() {
 
       if (!freshFiles.length) return;
 
-      // Chờ nếu đang bận xử lý lô trước để không chồng state
       let guard = 0;
       while (busy && guard < 40) {
         await new Promise((r) => setTimeout(r, 150));
@@ -369,14 +397,19 @@ export default function App() {
     const insertIdx =
       lastSelectedIndex !== null ? lastSelectedIndex + 1 : pagesRef.current.length;
 
+    const wasEmpty = pagesRef.current.length === 0;
     commitPages(
       (prev) => {
         const copy = [...prev];
         copy.splice(insertIdx, 0, newPage);
         return copy;
       },
-      { recordHistory: true, statusText: `Đã chèn ảnh ${img.name}` }
+      { recordHistory: false, statusText: `Đã chèn ảnh ${img.name}` }
     );
+    if (wasEmpty) {
+      minHistoryPastRef.current = 0;
+      setHistory({ past: [], future: [] });
+    }
   };
 
   const handleSelectPage = (id, index, event) => {

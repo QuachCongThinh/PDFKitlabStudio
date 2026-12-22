@@ -1,4 +1,4 @@
-// import React from 'react';
+// import React, { useState, useRef, useEffect } from 'react';
 // import {
 //   FilePlus2,
 //   Files,
@@ -13,6 +13,7 @@
 //   Download,
 //   Sun,
 //   Moon,
+//   ChevronDown,
 // } from 'lucide-react';
 // import '../styles/Toolbar.scss';
 
@@ -37,6 +38,28 @@
 //   onToggleTheme,
 // }) {
 //   const isDark = theme === 'dark';
+//   const [blankOpen, setBlankOpen] = useState(false);
+//   const blankWrapRef = useRef(null);
+
+//   useEffect(() => {
+//     if (!blankOpen) return undefined;
+
+//     const onDocClick = (e) => {
+//       if (blankWrapRef.current && !blankWrapRef.current.contains(e.target)) {
+//         setBlankOpen(false);
+//       }
+//     };
+//     const onKeyDown = (e) => {
+//       if (e.key === 'Escape') setBlankOpen(false);
+//     };
+
+//     document.addEventListener('mousedown', onDocClick);
+//     document.addEventListener('keydown', onKeyDown);
+//     return () => {
+//       document.removeEventListener('mousedown', onDocClick);
+//       document.removeEventListener('keydown', onKeyDown);
+//     };
+//   }, [blankOpen]);
 
 //   return (
 //     <div className="pdf-toolbar">
@@ -100,29 +123,60 @@
 
 //       <div className="pdf-toolbar__divider" />
 
-//       <div className="pdf-toolbar__group">
-//         <label
-//           className="pdf-toolbar__slider"
-//           title="Ngưỡng nhận diện trang trắng (% mực)"
-//         >
-//           <span>Trắng &lt; {(inkThreshold * 100).toFixed(2)}%</span>
-//           <input
-//             type="range"
-//             min="0.0005"
-//             max="0.01"
-//             step="0.0005"
-//             value={inkThreshold}
-//             onChange={(e) => onInkThresholdChange(parseFloat(e.target.value))}
-//           />
-//         </label>
+//       <div className="pdf-toolbar__group blank-filter-wrap" ref={blankWrapRef}>
 //         <button
 //           type="button"
-//           className="pdf-toolbar__btn pdf-toolbar__btn--warn"
-//           onClick={onAutoDeleteBlank}
-//           disabled={busy || blankCount === 0}
+//           className={`pdf-toolbar__btn ${blankOpen ? 'is-open' : ''}`}
+//           onClick={() => setBlankOpen((prev) => !prev)}
+//           disabled={busy}
+//           aria-expanded={blankOpen}
+//           aria-haspopup="dialog"
+//           title="Điều chỉnh ngưỡng mực và xóa trang trắng"
 //         >
-//           <Sparkles size={16} /> Xóa trang trắng ({blankCount})
+//           <Sparkles size={16} />
+//           Lọc trắng &lt; {(inkThreshold * 100).toFixed(2)}%
+//           {blankCount > 0 && (
+//             <span className="pdf-toolbar__count-badge">{blankCount}</span>
+//           )}
+//           <ChevronDown size={14} />
 //         </button>
+
+//         {blankOpen && (
+//           <div
+//             className="blank-popover"
+//             role="dialog"
+//             aria-label="Tùy chọn lọc và xóa trang trắng"
+//           >
+//             <div className="blank-popover__row">
+//               <span>Ngưỡng mực tối đa</span>
+//               <strong>&lt; {(inkThreshold * 100).toFixed(2)}%</strong>
+//             </div>
+//             <input
+//               type="range"
+//               min="0.0005"
+//               max="0.01"
+//               step="0.0005"
+//               value={inkThreshold}
+//               onChange={(e) => onInkThresholdChange(parseFloat(e.target.value))}
+//             />
+//             <div className="blank-popover__footer">
+//               <span className="blank-popover__hint">
+//                 Nghi ngờ: {blankCount} trang
+//               </span>
+//               <button
+//                 type="button"
+//                 className="pdf-toolbar__btn pdf-toolbar__btn--warn"
+//                 onClick={() => {
+//                   onAutoDeleteBlank?.();
+//                   setBlankOpen(false);
+//                 }}
+//                 disabled={busy || blankCount === 0}
+//               >
+//                 <Sparkles size={15} /> Xóa trang trắng
+//               </button>
+//             </div>
+//           </div>
+//         )}
 //       </div>
 
 //       <div className="pdf-toolbar__divider" />
@@ -213,6 +267,8 @@ import {
   Sun,
   Moon,
   ChevronDown,
+  Undo2,
+  Redo2,
 } from 'lucide-react';
 import '../styles/Toolbar.scss';
 
@@ -232,6 +288,10 @@ export default function Toolbar({
   onSplit,
   onCompress,
   onExport,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
   busy,
   theme = 'light',
   onToggleTheme,
@@ -286,6 +346,29 @@ export default function Toolbar({
           disabled={busy}
         >
           <ImagePlus size={16} /> Chèn ảnh
+        </button>
+      </div>
+
+      <div className="pdf-toolbar__divider" />
+
+      <div className="pdf-toolbar__group">
+        <button
+          type="button"
+          className="pdf-toolbar__btn"
+          onClick={onUndo}
+          disabled={busy || !canUndo}
+          title="Hoàn tác thao tác / kéo thả trang (Ctrl + Z)"
+        >
+          <Undo2 size={16} /> Undo
+        </button>
+        <button
+          type="button"
+          className="pdf-toolbar__btn"
+          onClick={onRedo}
+          disabled={busy || !canRedo}
+          title="Làm lại thao tác (Ctrl + Y / Ctrl + Shift + Z)"
+        >
+          <Redo2 size={16} /> Redo
         </button>
       </div>
 
