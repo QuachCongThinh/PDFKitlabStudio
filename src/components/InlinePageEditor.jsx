@@ -105,10 +105,13 @@ export default function InlinePageEditor({
     }
   };
 
+  const toolModeRef = useRef(toolMode);
+  toolModeRef.current = toolMode;
+
   useEffect(() => {
     setSelectedLayerId(null);
     setEditingLayerId(null);
-    const initial = toolMode === 'crop' ? { ...DEFAULT_CROP_RECT } : null;
+    const initial = toolModeRef.current === 'crop' ? { ...DEFAULT_CROP_RECT } : null;
     cropRectRef.current = initial;
     setCropRect(initial);
     setCropActionType(null);
