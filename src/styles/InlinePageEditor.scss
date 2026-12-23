@@ -1,4 +1,4 @@
-@use './variables' as *;
+@use "./variables" as *;
 
 .inline-editor {
   margin: 0 16px 16px;
@@ -48,7 +48,9 @@
     color: $text-primary;
     cursor: pointer;
     font-size: 13px;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease;
 
     &:hover:not(:disabled) {
       background: $bg-control;
@@ -146,6 +148,7 @@
     box-shadow: 0 6px 20px rgba(15, 23, 42, 0.1);
     cursor: crosshair;
     flex-shrink: 0;
+    overflow: hidden;
     will-change: transform;
   }
 
@@ -250,6 +253,66 @@
       right: -5px;
       transform: translateY(-50%);
       cursor: ew-resize;
+    }
+  }
+
+  &__crop-box {
+    position: absolute;
+    border: 1px dashed black !important;
+    box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.35) !important;
+    background: transparent !important;
+    pointer-events: auto !important;
+    z-index: 50 !important;
+  }
+
+  &__crop-handle {
+    position: absolute;
+    width: 5px !important;
+    height: 5px !important;
+    background: #ffffff !important;
+    border: 1.5px solid black !important;
+    border-radius: 2px !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25) !important;
+    pointer-events: auto !important;
+    z-index: 60 !important;
+    transition:
+      transform 0.12s ease,
+      background-color 0.12s ease;
+
+    // Vùng chạm ẩn giúp kéo dễ mà 4 ô vuông vẫn gọn
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -6px;
+    }
+
+    &:hover {
+      background: $accent-select !important;
+      transform: scale(1.15);
+    }
+
+    &--nw {
+      top: -3px !important;
+      left: -3px !important;
+      cursor: nwse-resize !important;
+    }
+
+    &--ne {
+      top: -3px !important;
+      right: -3px !important;
+      cursor: nesw-resize !important;
+    }
+
+    &--se {
+      bottom: -3px !important;
+      right: -3px !important;
+      cursor: nwse-resize !important;
+    }
+
+    &--sw {
+      bottom: -3px !important;
+      left: -3px !important;
+      cursor: nesw-resize !important;
     }
   }
 

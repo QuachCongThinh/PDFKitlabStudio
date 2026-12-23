@@ -83,15 +83,22 @@ async function renderOverlaysOnlyPng(item, canvasWidth, canvasHeight) {
         (layer.hPercent ?? 0.04) * canvas.height
       );
       ctx.restore();
-    } else if (layer.type === 'signature' && layer.signatureBase64) {
-      const sigImg = await loadImageElement(
+    } else if (
+      (layer.type === 'signature' || layer.type === 'crop') &&
+      layer.signatureBase64
+    ) {
+      const imgEl = await loadImageElement(
         `data:${layer.signatureMime || 'image/png'};base64,${layer.signatureBase64}`
       );
       const w = (layer.wPercent ?? 0.22) * canvas.width;
-      const h = (sigImg.height / sigImg.width) * w;
+      const ratio = imgEl.width > 0 ? imgEl.height / imgEl.width : 1;
+      const h =
+        layer.type === 'crop' && layer.hPercent
+          ? layer.hPercent * canvas.height
+          : ratio * w;
       ctx.save();
       ctx.globalAlpha = layer.opacity ?? 1;
-      ctx.drawImage(sigImg, x, y, w, h);
+      ctx.drawImage(imgEl, x, y, w, h);
       ctx.restore();
     } else if (layer.type === 'text' && layer.text) {
       const fontSize = (Number(layer.fontSize) || 14) * stageScale;
@@ -104,10 +111,19 @@ async function renderOverlaysOnlyPng(item, canvasWidth, canvasHeight) {
             ? 'Calibri, sans-serif'
             : 'Arial, sans-serif';
 
+      const rotDeg =
+        layer.rotation !== undefined &&
+          layer.rotation !== null &&
+          !Number.isNaN(Number(layer.rotation))
+          ? Number(layer.rotation)
+          : layer.watermark
+            ? -38
+            : 0;
+
       ctx.save();
       ctx.translate(x, y);
-      if (layer.watermark) {
-        ctx.rotate((-38 * Math.PI) / 180);
+      if (rotDeg) {
+        ctx.rotate((rotDeg * Math.PI) / 180);
       }
       ctx.scale(sx, sy);
       ctx.globalAlpha = layer.watermark ? 0.25 : layer.opacity ?? 1;
@@ -264,7 +280,7 @@ export async function buildPdfFromPages(pages, sourceBuffers, options = {}) {
       } else {
         const page = outDoc.addPage([dims.width, dims.height]);
         page.drawImage(image, { x: 0, y: 0, width: dims.width, height: dims.height });
-        if (userRot) page.setRotation(degrees(userRot));
+        page.setRotation(degrees(userRot));
       }
       continue;
     }
@@ -300,9 +316,9 @@ export async function buildPdfFromPages(pages, sourceBuffers, options = {}) {
       const outPage = outDoc.addPage([finalW, finalH]);
       outPage.drawImage(png, { x: 0, y: 0, width: finalW, height: finalH });
     } else {
-      const outPage = outDoc.addPage(copiedPage);
       const totalRot = normalizeAngle(origRot + userRot);
-      if (totalRot) outPage.setRotation(degrees(totalRot));
+      copiedPage.setRotation(degrees(totalRot));
+      outDoc.addPage(copiedPage);
     }
   }
 
@@ -349,7 +365,7 @@ export async function compressPdfPages(pages, sourceBuffers, preset = 'balanced'
       } else {
         const page = outDoc.addPage([dims.width, dims.height]);
         page.drawImage(tmpImg, { x: 0, y: 0, width: dims.width, height: dims.height });
-        if (userRot) page.setRotation(degrees(userRot));
+        page.setRotation(degrees(userRot));
       }
       continue;
     }
@@ -383,9 +399,9 @@ export async function compressPdfPages(pages, sourceBuffers, preset = 'balanced'
       const page = outDoc.addPage([finalW, finalH]);
       page.drawImage(jpg, { x: 0, y: 0, width: finalW, height: finalH });
     } else {
-      const page = outDoc.addPage(copiedPage);
       const totalRot = normalizeAngle(origRot + userRot);
-      if (totalRot) page.setRotation(degrees(totalRot));
+      copiedPage.setRotation(degrees(totalRot));
+      outDoc.addPage(copiedPage);
     }
   }
 

@@ -10,6 +10,8 @@ import {
   PenTool,
   Scissors,
   Minimize2,
+  Eye,
+  Printer,
   Save,
   Download,
   Sun,
@@ -22,6 +24,7 @@ import '../styles/Toolbar.scss';
 
 export default function Toolbar({
   selectedCount,
+  totalPages = 0,
   blankCount,
   inkThreshold,
   onInkThresholdChange,
@@ -32,9 +35,11 @@ export default function Toolbar({
   onDeleteSelected,
   onAutoDeleteBlank,
   onAutoSort,
+  onOpenFullPreview,
   onOpenEditor,
   onSplit,
   onCompress,
+  onOpenPrint,
   onExport,
   canSaveInPlace = false,
   hasDirtyChanges = false,
@@ -259,6 +264,15 @@ export default function Toolbar({
       <div className="pdf-toolbar__group">
         <button
           type="button"
+          className="pdf-toolbar__btn pdf-toolbar__btn--info"
+          onClick={onOpenFullPreview}
+          disabled={busy || totalPages === 0}
+          title="Xem trước toàn bộ các trang (cuộn từ đầu đến cuối)"
+        >
+          <Eye size={15} /> Xem tất cả
+        </button>
+        <button
+          type="button"
           className="pdf-toolbar__btn pdf-toolbar__btn--split"
           onClick={onSplit}
           disabled={busy || selectedCount === 0}
@@ -274,6 +288,15 @@ export default function Toolbar({
           disabled={busy}
         >
           <Minimize2 size={15} /> Nén
+        </button>
+        <button
+          type="button"
+          className="pdf-toolbar__btn"
+          onClick={onOpenPrint}
+          disabled={busy}
+          title="Chọn máy in và in tài liệu (Ctrl + P)"
+        >
+          <Printer size={15} /> In
         </button>
         <button
           type="button"

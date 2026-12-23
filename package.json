@@ -1,9 +1,9 @@
 {
   "name": "pdf-studio-desktop",
-  "version": "1.0.0",
+  "version": "1.0.4",
   "private": true,
   "homepage": ".",
-  "description": "Local-first PDF Studio - Quách Công Thịnh",
+  "description": "PDF Studio - Quách Công Thịnh",
   "author": "Quách Công Thịnh",
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

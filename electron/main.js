@@ -3,10 +3,19 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { execFile } = require('child_process');
+const { autoUpdater } = require('electron-updater');
 
 let mainWindow = null;
 let rendererReady = false;
 let pendingLaunchFiles = [];
+let updateCheckInFlight = null;
+
+let updateState = {
+  state: 'idle', // idle | checking | available | not-available | downloading | downloaded | error
+  version: null,
+  percent: 0,
+  message: '',
+};
 
 function extractPdfPathsFromArgv(argv = []) {
   const results = [];
@@ -70,7 +79,6 @@ if (!gotSingleInstanceLock) {
   });
 }
 
-// macOS / một số luồng OS mở file qua open-file
 app.on('open-file', (event, filePath) => {
   event.preventDefault();
   if (filePath && path.extname(filePath).toLowerCase() === '.pdf') {
@@ -91,6 +99,105 @@ function resolveAppIcon() {
 
 function getTargetWindow(event) {
   return BrowserWindow.fromWebContents(event.sender) || mainWindow;
+}
+
+function emitUpdateStatus(patch = {}) {
+  updateState = { ...updateState, ...patch };
+  if (mainWindow && !mainWindow.isDestroyed() && rendererReady) {
+    mainWindow.webContents.send('update:status', updateState);
+  }
+}
+
+function setupAutoUpdater() {
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.allowDowngrade = false;
+
+  autoUpdater.on('checking-for-update', () => {
+    emitUpdateStatus({
+      state: 'checking',
+      message: 'Đang kiểm tra bản cập nhật...',
+    });
+  });
+
+  autoUpdater.on('update-available', (info) => {
+    emitUpdateStatus({
+      state: 'available',
+      version: info?.version || null,
+      percent: 0,
+      message: `Phát hiện bản ${info?.version || 'mới'}, đang tải về...`,
+    });
+  });
+
+  autoUpdater.on('update-not-available', (info) => {
+    emitUpdateStatus({
+      state: 'not-available',
+      version: info?.version || app.getVersion(),
+      percent: 0,
+      message: 'Đang dùng phiên bản mới nhất.',
+    });
+  });
+
+  autoUpdater.on('download-progress', (progress) => {
+    const percent = Math.max(0, Math.min(100, Math.round(progress?.percent || 0)));
+    emitUpdateStatus({
+      state: 'downloading',
+      percent,
+      message: `Đang tải bản cập nhật (${percent}%)...`,
+    });
+  });
+
+  autoUpdater.on('update-downloaded', (info) => {
+    emitUpdateStatus({
+      state: 'downloaded',
+      version: info?.version || null,
+      percent: 100,
+      message: `Đã tải xong bản ${info?.version || 'mới'}. Khởi động lại để cài đặt.`,
+    });
+  });
+
+  autoUpdater.on('error', (err) => {
+    emitUpdateStatus({
+      state: 'error',
+      message: err?.message || 'Lỗi kiểm tra/tải bản cập nhật.',
+    });
+  });
+}
+
+async function triggerUpdateCheck() {
+  if (!app.isPackaged) {
+    return {
+      ok: false,
+      skipped: true,
+      status: {
+        state: 'idle',
+        message: 'Chỉ kiểm tra tự động cập nhật trên bản đã đóng gói.',
+      },
+    };
+  }
+
+  if (updateCheckInFlight) {
+    return updateCheckInFlight;
+  }
+
+  updateCheckInFlight = (async () => {
+    try {
+      const result = await autoUpdater.checkForUpdates();
+      return {
+        ok: true,
+        version: result?.updateInfo?.version || null,
+        status: updateState,
+      };
+    } catch (err) {
+      const msg = err?.message || String(err);
+      emitUpdateStatus({ state: 'error', message: msg });
+      return { ok: false, error: msg, status: updateState };
+    } finally {
+      updateCheckInFlight = null;
+    }
+  })();
+
+  return updateCheckInFlight;
 }
 
 function resolveGhostscriptBinary() {
@@ -163,6 +270,9 @@ function createWindow() {
       pendingLaunchFiles = [];
       mainWindow?.webContents.send('app:open-external-pdfs', batch);
     }
+    if (updateState.state !== 'idle') {
+      mainWindow?.webContents.send('update:status', updateState);
+    }
   });
 
   const isDev = !app.isPackaged;
@@ -191,6 +301,13 @@ app.whenReady().then(async () => {
   pendingLaunchFiles.push(...initialLaunchFiles.filter(Boolean));
 
   createWindow();
+  setupAutoUpdater();
+
+  if (app.isPackaged) {
+    setTimeout(() => {
+      triggerUpdateCheck().catch(() => { });
+    }, 2500);
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -199,6 +316,24 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
+});
+
+ipcMain.handle('update:check', async () => {
+  return triggerUpdateCheck();
+});
+
+ipcMain.handle('update:installNow', async () => {
+  if (!app.isPackaged) {
+    return { ok: false, error: 'Không thể cài đặt update ở chế độ dev.' };
+  }
+  if (updateState.state !== 'downloaded') {
+    return { ok: false, error: 'Bản cập nhật chưa tải xong.' };
+  }
+
+  setImmediate(() => {
+    autoUpdater.quitAndInstall(false, true);
+  });
+  return { ok: true };
 });
 
 ipcMain.handle('app:consumePendingPdfs', () => {
@@ -303,6 +438,70 @@ ipcMain.handle('pdf:overwrite-file', async (_event, payload = {}) => {
   }
 });
 
+ipcMain.handle('printer:list', async (event) => {
+  const win = getTargetWindow(event);
+  if (!win || win.isDestroyed()) return [];
+  if (typeof win.webContents.getPrintersAsync === 'function') {
+    const printers = await win.webContents.getPrintersAsync();
+    return printers.map((p) => ({
+      name: p.name,
+      displayName: p.displayName || p.name,
+      isDefault: Boolean(p.isDefault),
+      status: p.status,
+    }));
+  }
+  return [];
+});
+
+ipcMain.handle('printer:printPdf', async (_event, payload = {}) => {
+  const {
+    base64,
+    deviceName = '',
+    copies = 1,
+    landscape = false,
+    silent = false,
+  } = payload;
+
+  if (!base64) {
+    return { ok: false, error: 'Thiếu dữ liệu PDF để in.' };
+  }
+
+  const tmpPath = path.join(os.tmpdir(), `qct_print_${Date.now()}_${process.pid}.pdf`);
+  const printWin = new BrowserWindow({
+    show: false,
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+
+  try {
+    await fs.promises.writeFile(tmpPath, Buffer.from(base64, 'base64'));
+    await printWin.loadFile(tmpPath);
+
+    return await new Promise((resolve) => {
+      printWin.webContents.print(
+        {
+          silent: Boolean(silent),
+          printBackground: true,
+          deviceName: deviceName || undefined,
+          copies: Math.max(1, Math.min(99, Number(copies) || 1)),
+          landscape: Boolean(landscape),
+        },
+        (success, failureReason) => {
+          resolve({ ok: success, error: failureReason || null });
+        }
+      );
+    });
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  } finally {
+    if (!printWin.isDestroyed()) printWin.destroy();
+    await fs.promises.rm(tmpPath, { force: true }).catch(() => { });
+  }
+});
+
 ipcMain.handle('pdf:compressExternal', async (_event, { inputBase64, preset = 'ebook' }) => {
   const allowedPresets = new Set(['screen', 'ebook', 'printer', 'prepress']);
   const safePreset = allowedPresets.has(preset) ? preset : 'ebook';
@@ -360,7 +559,7 @@ const FONT_PATHS = {
   ],
   calibri: [
     path.join(winFontsDir, 'calibri.ttf'),
-    path.join(winFontsDir, 'LiberationSans-Regular.ttf'),
+    '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
   ],
 };
 

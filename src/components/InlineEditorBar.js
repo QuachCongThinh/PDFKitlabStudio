@@ -1,5 +1,5 @@
 import React from 'react';
-import { Type, Eraser, PenTool, Hand, Trash2 } from 'lucide-react';
+import { Type, Eraser, PenTool, Crop, Hand, Trash2 } from 'lucide-react';
 
 export default function InlineEditorBar({
   toolMode,
@@ -13,12 +13,12 @@ export default function InlineEditorBar({
   const activeStyle =
     selectedLayer && selectedLayer.type === 'text'
       ? {
-          fontFamily: selectedLayer.fontFamily || textStyle.fontFamily,
-          fontSize: selectedLayer.fontSize ?? textStyle.fontSize,
-          colorHex: selectedLayer.colorHex || textStyle.colorHex,
-          bold: Boolean(selectedLayer.bold),
-          watermark: Boolean(selectedLayer.watermark),
-        }
+        fontFamily: selectedLayer.fontFamily || textStyle.fontFamily,
+        fontSize: selectedLayer.fontSize ?? textStyle.fontSize,
+        colorHex: selectedLayer.colorHex || textStyle.colorHex,
+        bold: Boolean(selectedLayer.bold),
+        watermark: Boolean(selectedLayer.watermark),
+      }
       : textStyle;
 
   return (
@@ -49,6 +49,15 @@ export default function InlineEditorBar({
         }}
       >
         <PenTool size={15} /> Chèn chữ ký
+      </button>
+
+      <button
+        type="button"
+        className={`inline-editor-bar__btn ${toolMode === 'crop' ? 'is-active' : ''}`}
+        onClick={() => onChangeToolMode('crop')}
+        title="Kéo chuột để khoanh vùng và cắt ảnh trên trang"
+      >
+        <Crop size={15} /> Crop ảnh
       </button>
 
       <button

@@ -27,15 +27,12 @@ const electronAPI = {
     ipcRenderer.invoke('fs:writeFileBase64', filePath, base64Data),
   overwritePdfFile: (payload) =>
     ipcRenderer.invoke('pdf:overwrite-file', payload),
+  getPrinters: () => ipcRenderer.invoke('printer:list'),
+  printPdfBytes: (payload) => ipcRenderer.invoke('printer:printPdf', payload),
   compressPdfExternal: (inputBase64, preset = 'ebook') =>
     ipcRenderer.invoke('pdf:compressExternal', { inputBase64, preset }),
   readSystemFontBase64: (fontKey) =>
     ipcRenderer.invoke('font:readSystemBase64', fontKey),
-
-  // Auto-update IPC (chỉ gọi khi main.js đã đăng ký handler tương ứng)
-  checkForUpdates: () => ipcRenderer.invoke('update:check'),
-  installUpdateNow: () => ipcRenderer.invoke('update:installNow'),
-  onUpdateStatus: createSubscription('update:status'),
 };
 
 contextBridge.exposeInMainWorld('electronAPI', electronAPI);

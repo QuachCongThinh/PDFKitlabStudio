@@ -10,6 +10,8 @@ import {
   Pencil,
   Undo2,
   Redo2,
+  Crop,
+  RotateCcw,
 } from 'lucide-react';
 import InlineEditorBar from './InlineEditorBar';
 import InlineTextStage from './InlineTextStage';
@@ -20,6 +22,15 @@ const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 2.5;
 const ZOOM_STEP = 0.25;
 const BASE_STAGE_WIDTH = 780;
+const CROP_HANDLES = ['nw', 'ne', 'se', 'sw'];
+const MIN_CROP_SIZE = 0.04;
+const DEFAULT_CROP_RECT = {
+  x: 0.08,
+  y: 0.08,
+  w: 0.84,
+  h: 0.84,
+  drawing: false,
+};
 
 export default function InlinePageEditor({
   page,
@@ -35,17 +46,20 @@ export default function InlinePageEditor({
   onUpdateLayer,
   onRemoveLayer,
   onPickSignature,
+  onCropPage,
   theme = 'light',
 }) {
   const viewportRef = useRef(null);
   const stageRef = useRef(null);
   const stageImgRef = useRef(null);
   const dragStateRef = useRef(null);
+  const cropActionRef = useRef(null);
+  const cropRectRef = useRef(null);
   const panStateRef = useRef(null);
   const zoomRef = useRef(1);
   const zoomAtRef = useRef(null);
 
-  const [toolMode, setToolMode] = useState('text'); // 'text' | 'redact' | 'signature' | 'pan'
+  const [toolMode, setToolMode] = useState('text'); // 'text' | 'redact' | 'signature' | 'crop' | 'pan'
   const [textStyle, setTextStyle] = useState({
     fontFamily: 'times',
     fontSize: 14,
@@ -66,15 +80,40 @@ export default function InlinePageEditor({
   const [editingLayerId, setEditingLayerId] = useState(null);
   const [draggingLayerId, setDraggingLayerId] = useState(null);
   const [draftRect, setDraftRect] = useState(null);
+  const [cropRect, setCropRect] = useState(null);
+  const [cropActionType, setCropActionType] = useState(null); // null | 'move' | 'resize'
 
   const layers = useMemo(() => page.overlays || [], [page.overlays]);
   const selectedLayer = layers.find((l) => l.id === selectedLayerId) || null;
 
   zoomRef.current = zoom;
+  cropRectRef.current = cropRect;
+
+  const handleChangeToolMode = (nextMode) => {
+    setToolMode(nextMode);
+    if (nextMode === 'crop') {
+      setSelectedLayerId(null);
+      setEditingLayerId(null);
+      const initial = { ...DEFAULT_CROP_RECT };
+      cropRectRef.current = initial;
+      setCropRect(initial);
+    } else {
+      cropRectRef.current = null;
+      setCropRect(null);
+      setCropActionType(null);
+      cropActionRef.current = null;
+    }
+  };
 
   useEffect(() => {
     setSelectedLayerId(null);
     setEditingLayerId(null);
+    const initial = toolMode === 'crop' ? { ...DEFAULT_CROP_RECT } : null;
+    cropRectRef.current = initial;
+    setCropRect(initial);
+    setCropActionType(null);
+    cropActionRef.current = null;
+    setDraftRect(null);
   }, [page.id]);
 
   useEffect(() => {
@@ -130,12 +169,26 @@ export default function InlinePageEditor({
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         if (canRedo) onRedo?.();
+      } else if (e.key === 'Escape' && toolMode === 'crop') {
+        setToolMode('pan');
+        cropRectRef.current = null;
+        setCropRect(null);
+        setCropActionType(null);
+        cropActionRef.current = null;
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [canUndo, canRedo, onUndo, onRedo]);
+  }, [canUndo, canRedo, onUndo, onRedo, toolMode]);
+
+  useEffect(() => {
+    return () => {
+      if (cropActionRef.current?.cleanup) {
+        cropActionRef.current.cleanup();
+      }
+    };
+  }, []);
 
   const clampZoom = (val) =>
     Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Number(val.toFixed(2))));
@@ -207,6 +260,8 @@ export default function InlinePageEditor({
     setSelectedLayerId(layer.id);
     if (layer.type === 'text') {
       setToolMode('text');
+      cropRectRef.current = null;
+      setCropRect(null);
       setTextStyle({
         fontFamily: layer.fontFamily || 'times',
         fontSize: Number(layer.fontSize) || 14,
@@ -307,6 +362,111 @@ export default function InlinePageEditor({
     setToolMode('pan');
   };
 
+  const handleApplyCrop = () => {
+    const img = stageImgRef.current;
+    const currentCrop = cropRectRef.current || cropRect;
+    if (
+      !img ||
+      !currentCrop ||
+      currentCrop.w <= MIN_CROP_SIZE ||
+      currentCrop.h <= MIN_CROP_SIZE
+    ) {
+      return;
+    }
+
+    const natW = img.naturalWidth || 1;
+    const natH = img.naturalHeight || 1;
+    const rot = (((page.rotation || 0) % 360) + 360) % 360;
+    const swap = rot === 90 || rot === 270;
+    const srcW = swap ? natH : natW;
+    const srcH = swap ? natW : natH;
+
+    const sx = Math.max(0, Math.floor(currentCrop.x * srcW));
+    const sy = Math.max(0, Math.floor(currentCrop.y * srcH));
+    const sw = Math.max(1, Math.min(srcW - sx, Math.floor(currentCrop.w * srcW)));
+    const sh = Math.max(1, Math.min(srcH - sy, Math.floor(currentCrop.h * srcH)));
+
+    const fullCanvas = document.createElement('canvas');
+    fullCanvas.width = srcW;
+    fullCanvas.height = srcH;
+    const fctx = fullCanvas.getContext('2d');
+    if (!fctx) return;
+
+    fctx.save();
+    fctx.translate(srcW / 2, srcH / 2);
+    fctx.rotate((rot * Math.PI) / 180);
+    fctx.drawImage(img, -natW / 2, -natH / 2, natW, natH);
+    fctx.restore();
+
+    const cropCanvas = document.createElement('canvas');
+    cropCanvas.width = sw;
+    cropCanvas.height = sh;
+    const cctx = cropCanvas.getContext('2d');
+    if (!cctx) return;
+
+    cctx.drawImage(fullCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+    const dataUrl = cropCanvas.toDataURL('image/png');
+    const base64 = dataUrl.split(',')[1] || '';
+    if (!base64) return;
+
+    const remappedOverlays = layers
+      .map((layer) => {
+        const lx = layer.xPercent ?? 0;
+        const ly = layer.yPercent ?? 0;
+        const lw = layer.wPercent ?? 0;
+        const lh = layer.hPercent ?? 0;
+        const cx = lx + lw / 2;
+        const cy = ly + lh / 2;
+
+        const inside =
+          cx >= currentCrop.x &&
+          cx <= currentCrop.x + currentCrop.w &&
+          cy >= currentCrop.y &&
+          cy <= currentCrop.y + currentCrop.h;
+        if (!inside) return null;
+
+        return {
+          ...layer,
+          xPercent: Math.max(0, Math.min(0.95, (lx - currentCrop.x) / currentCrop.w)),
+          yPercent: Math.max(0, Math.min(0.95, (ly - currentCrop.y) / currentCrop.h)),
+          ...(lw ? { wPercent: Math.min(1, lw / currentCrop.w) } : {}),
+          ...(lh ? { hPercent: Math.min(1, lh / currentCrop.h) } : {}),
+        };
+      })
+      .filter(Boolean);
+
+    if (onCropPage) {
+      onCropPage(page.id, {
+        base64,
+        mime: 'image/png',
+        dataUrl,
+        width: sw,
+        height: sh,
+        overlays: remappedOverlays,
+      });
+    } else {
+      onAddLayer(page.id, {
+        id: `lyr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        type: 'crop',
+        signatureBase64: base64,
+        signatureMime: 'image/png',
+        name: `Crop ${sw}×${sh}`,
+        xPercent: currentCrop.x,
+        yPercent: currentCrop.y,
+        wPercent: currentCrop.w,
+        hPercent: currentCrop.h,
+        opacity: 1,
+      });
+    }
+
+    cropRectRef.current = null;
+    setCropRect(null);
+    setCropActionType(null);
+    cropActionRef.current = null;
+    setToolMode('pan');
+  };
+
   const getRelPoint = (e) => {
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || rect.height === 0) {
@@ -318,8 +478,100 @@ export default function InlinePageEditor({
     };
   };
 
+  const startCropInteraction = (e, mode, handle = null) => {
+    const baseRect = cropRectRef.current || cropRect;
+    if (!baseRect || toolMode !== 'crop') return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (cropActionRef.current?.cleanup) {
+      cropActionRef.current.cleanup();
+    }
+
+    const snapshot = {
+      mode,
+      handle,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: baseRect.x,
+      origY: baseRect.y,
+      origW: baseRect.w,
+      origH: baseRect.h,
+    };
+
+    const onMove = (moveEvent) => {
+      const act = cropActionRef.current;
+      const rect = stageRef.current?.getBoundingClientRect();
+      if (!act || !rect || !rect.width || !rect.height) return;
+
+      const dx = (moveEvent.clientX - act.startX) / rect.width;
+      const dy = (moveEvent.clientY - act.startY) / rect.height;
+
+      if (act.mode === 'move') {
+        const nextX = Math.max(0, Math.min(1 - act.origW, act.origX + dx));
+        const nextY = Math.max(0, Math.min(1 - act.origH, act.origY + dy));
+        setCropRect((prev) => {
+          const next = prev
+            ? { ...prev, x: nextX, y: nextY, drawing: false }
+            : { x: nextX, y: nextY, w: act.origW, h: act.origH, drawing: false };
+          cropRectRef.current = next;
+          return next;
+        });
+        return;
+      }
+
+      if (act.mode === 'resize') {
+        const right = act.origX + act.origW;
+        const bottom = act.origY + act.origH;
+        let x = act.origX;
+        let y = act.origY;
+        let w = act.origW;
+        let h = act.origH;
+
+        if (act.handle.includes('w')) {
+          x = Math.max(0, Math.min(right - MIN_CROP_SIZE, act.origX + dx));
+          w = right - x;
+        }
+        if (act.handle.includes('e')) {
+          w = Math.max(MIN_CROP_SIZE, Math.min(1 - act.origX, act.origW + dx));
+        }
+        if (act.handle.includes('n')) {
+          y = Math.max(0, Math.min(bottom - MIN_CROP_SIZE, act.origY + dy));
+          h = bottom - y;
+        }
+        if (act.handle.includes('s')) {
+          h = Math.max(MIN_CROP_SIZE, Math.min(1 - act.origY, act.origH + dy));
+        }
+
+        setCropRect((prev) => {
+          const next = prev
+            ? { ...prev, x, y, w, h, drawing: false }
+            : { x, y, w, h, drawing: false };
+          cropRectRef.current = next;
+          return next;
+        });
+      }
+    };
+
+    const cleanup = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+
+    const onUp = () => {
+      cleanup();
+      cropActionRef.current = null;
+      setCropActionType(null);
+    };
+
+    cropActionRef.current = { ...snapshot, cleanup };
+    setCropActionType(mode);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
   const handleLayerMouseDown = (e, layer) => {
-    if (toolMode === 'pan' || editingLayerId === layer.id) return;
+    if (toolMode === 'pan' || toolMode === 'crop' || editingLayerId === layer.id) return;
     e.stopPropagation();
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || rect.height === 0) return;
@@ -356,7 +608,9 @@ export default function InlinePageEditor({
 
     if (
       e.target.closest('.inline-editor__layer') ||
-      e.target.closest('.inline-stage')
+      e.target.closest('.inline-editor__crop-box') ||
+      e.target.closest('.inline-editor__crop-handle') ||
+      toolMode === 'crop'
     ) {
       return;
     }
@@ -364,9 +618,13 @@ export default function InlinePageEditor({
     if (editingLayerId) {
       handleFinishEditLayer(editingLayerId);
     }
-    setSelectedLayerId(null);
+
+    if (e.target.closest('.inline-stage')) {
+      return;
+    }
 
     const pt = getRelPoint(e);
+    setSelectedLayerId(null);
     if (toolMode === 'redact') {
       setDraftRect({ startX: pt.x, startY: pt.y, x: pt.x, y: pt.y, w: 0, h: 0 });
     }
@@ -470,6 +728,10 @@ export default function InlinePageEditor({
     }
   };
 
+  const canApplyCrop = Boolean(
+    cropRect && cropRect.w > MIN_CROP_SIZE && cropRect.h > MIN_CROP_SIZE
+  );
+
   return (
     <section className="inline-editor" data-theme={theme}>
       <div className="inline-editor__header">
@@ -548,7 +810,7 @@ export default function InlinePageEditor({
 
       <InlineEditorBar
         toolMode={toolMode}
-        onChangeToolMode={setToolMode}
+        onChangeToolMode={handleChangeToolMode}
         textStyle={textStyle}
         onChangeTextStyle={handleChangeTextStyle}
         selectedLayer={selectedLayer}
@@ -559,6 +821,33 @@ export default function InlinePageEditor({
           onRemoveLayer(page.id, id);
         }}
       />
+
+      {toolMode === 'crop' && (
+        <div className="inline-editor__tools">
+          <span>
+            Kéo 4 góc để cắt bỏ phần thừa, kéo giữa khung để dịch chuyển (Esc để hủy).
+          </span>
+          <button
+            type="button"
+            className="inline-editor__btn inline-editor__btn--apply"
+            disabled={!canApplyCrop}
+            onClick={handleApplyCrop}
+          >
+            <Crop size={14} /> Áp dụng crop
+          </button>
+          <button
+            type="button"
+            className="inline-editor__btn"
+            onClick={() => {
+              const reset = { ...DEFAULT_CROP_RECT };
+              cropRectRef.current = reset;
+              setCropRect(reset);
+            }}
+          >
+            <RotateCcw size={13} /> Đặt lại khung
+          </button>
+        </div>
+      )}
 
       {toolMode === 'redact' && (
         <div className="inline-editor__tools">
@@ -588,7 +877,8 @@ export default function InlinePageEditor({
       <div className="inline-editor__body">
         <div
           ref={viewportRef}
-          className={`inline-editor__viewport ${isPanning || toolMode === 'pan' ? 'is-panning' : ''}`}
+          className={`inline-editor__viewport ${isPanning || toolMode === 'pan' ? 'is-panning' : ''} ${toolMode === 'crop' ? 'is-cropping' : ''
+            }`}
           onMouseDown={handleStageMouseDown}
           onMouseMove={handleStageMouseMove}
           onMouseUp={handleStageMouseUp}
@@ -666,12 +956,12 @@ export default function InlinePageEditor({
                   );
                 }
 
-                if (layer.type === 'signature') {
+                if (layer.type === 'signature' || layer.type === 'crop') {
                   return (
                     <img
                       key={layer.id}
                       src={`data:${layer.signatureMime};base64,${layer.signatureBase64}`}
-                      alt="Chữ ký"
+                      alt={layer.type === 'crop' ? 'Ảnh crop' : 'Chữ ký'}
                       className={`inline-editor__layer inline-editor__layer--sig ${isSelected ? 'is-selected' : ''
                         } ${isDragging ? 'is-dragging' : ''}`}
                       style={{
@@ -687,6 +977,52 @@ export default function InlinePageEditor({
 
                 return null;
               })}
+
+              {toolMode === 'crop' && cropRect && (
+                <div
+                  className="inline-editor__draft-rect inline-editor__crop-box"
+                  onMouseDown={(e) => startCropInteraction(e, 'move')}
+                  style={{
+                    position: 'absolute',
+                    left: `${cropRect.x * 100}%`,
+                    top: `${cropRect.y * 100}%`,
+                    width: `${cropRect.w * 100}%`,
+                    height: `${cropRect.h * 100}%`,
+                    border: '2px solid #2563eb',
+                    boxShadow: '0 0 0 9999px rgba(15, 23, 42, 0.35)',
+                    background: 'transparent',
+                    pointerEvents: 'auto',
+                    cursor: cropActionType === 'move' ? 'grabbing' : 'grab',
+                    zIndex: 50,
+                  }}
+                >
+                  {CROP_HANDLES.map((handle) => (
+                    <span
+                      key={handle}
+                      className={`inline-editor__crop-handle inline-editor__crop-handle--${handle}`}
+                      onMouseDown={(e) => startCropInteraction(e, 'resize', handle)}
+                      style={{
+                        position: 'absolute',
+                        width: '16px',
+                        height: '16px',
+                        background: '#ffffff',
+                        border: '2px solid #2563eb',
+                        borderRadius: '3px',
+                        boxShadow: '0 1px 4px rgba(0, 0, 0, 0.3)',
+                        pointerEvents: 'auto',
+                        zIndex: 60,
+                        ...(handle.includes('n') ? { top: '-8px' } : { bottom: '-8px' }),
+                        ...(handle.includes('w') ? { left: '-8px' } : { right: '-8px' }),
+                        cursor:
+                          handle === 'nw' || handle === 'se'
+                            ? 'nwse-resize'
+                            : 'nesw-resize',
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+
               {draftRect && (
                 <div
                   className="inline-editor__draft-rect"
@@ -715,7 +1051,13 @@ export default function InlinePageEditor({
             >
               <span>
                 #{i + 1} [
-                {layer.type === 'redact' ? 'Xóa chữ' : layer.type === 'signature' ? 'Chữ ký' : 'Chữ'}
+                {layer.type === 'redact'
+                  ? 'Xóa chữ'
+                  : layer.type === 'signature'
+                    ? 'Chữ ký'
+                    : layer.type === 'crop'
+                      ? 'Crop ảnh'
+                      : 'Chữ'}
                 ] {layer.text || layer.name || ''}
               </span>
               {layer.type === 'text' && layer.locked && (

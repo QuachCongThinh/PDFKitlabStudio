@@ -159,6 +159,44 @@ export async function savePdfBytes(bytes, defaultName = 'pdf-edited.pdf') {
     return { saved: true, target: defaultName };
 }
 
+export async function listSystemPrinters() {
+    if (!isElectronApp() || typeof window.electronAPI?.getPrinters !== 'function') {
+        return [];
+    }
+    return window.electronAPI.getPrinters();
+}
+
+export async function printPdfBytes(bytes, options = {}) {
+    const finalBytes = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    const base64 = uint8ArrayToBase64(finalBytes);
+
+    if (isElectronApp() && typeof window.electronAPI?.printPdfBytes === 'function') {
+        return window.electronAPI.printPdfBytes({
+            base64,
+            deviceName: options.deviceName || '',
+            copies: options.copies || 1,
+            landscape: Boolean(options.landscape),
+            silent: Boolean(options.silent),
+        });
+    }
+
+    const blob = new Blob([finalBytes], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const iframe = document.createElement('iframe');
+    iframe.style.display = 'none';
+    iframe.src = url;
+    document.body.appendChild(iframe);
+    iframe.onload = () => {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+        setTimeout(() => {
+            iframe.remove();
+            URL.revokeObjectURL(url);
+        }, 3000);
+    };
+    return { ok: true, mode: 'browser' };
+}
+
 export async function compressExternalWithGhostscript(base64, preset = 'ebook') {
     const api = window.electronAPI;
     if (!isElectronApp() || !api?.compressPdfExternal) {
