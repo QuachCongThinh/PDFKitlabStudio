@@ -82,6 +82,8 @@
     "build": "react-scripts build",
     "vercel-build": "react-scripts build",
     "electron:dev": "concurrently \"npm start\" \"wait-on http://localhost:3000 && electron .\"",
+    "electron:test": "cross-env QCT_TEST_MODE=1 concurrently -k \"npm start\" \"wait-on http://localhost:3000 && cross-env QCT_TEST_MODE=1 electron . --test\"",
+    "electron:build:test": "cross-env QCT_TEST_MODE=1 npm run build && electron-builder --win nsis --x64 --config electron-builder.test.json",
     "electron:build": "npm run build && electron-builder --win nsis --x64",
     "electron:portable": "npm run build && electron-builder --win portable --x64",
     "electron:release": "npm run build && electron-builder --win nsis portable --x64",

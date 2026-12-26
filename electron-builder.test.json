@@ -1,0 +1,44 @@
+{
+    "appId": "vn.qct.pdfstudio.test",
+    "productName": "PDF Kitlab Studio TEST",
+    "asar": true,
+    "npmRebuild": false,
+    "extraMetadata": {
+        "main": "electron/main.js"
+    },
+    "directories": {
+        "output": "dist-test"
+    },
+    "files": [
+        "build/**/*",
+        "electron/**/*",
+        "assets/icon.ico"
+    ],
+    "extraResources": [
+        {
+            "from": "assets/icon.ico",
+            "to": "assets/icon.ico"
+        }
+    ],
+    "win": {
+        "icon": "assets/icon.ico",
+        "artifactName": "${productName}-Setup-${version}.${ext}",
+        "target": [
+            {
+                "target": "nsis",
+                "arch": [
+                    "x64"
+                ]
+            }
+        ]
+    },
+    "nsis": {
+        "oneClick": false,
+        "perMachine": false,
+        "allowElevation": true,
+        "allowToChangeInstallationDirectory": true,
+        "createDesktopShortcut": false,
+        "createStartMenuShortcut": true,
+        "shortcutName": "PDF Kitlab Studio TEST"
+    }
+}

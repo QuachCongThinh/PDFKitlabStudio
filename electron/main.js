@@ -5,10 +5,22 @@ const os = require('os');
 const { execFile } = require('child_process');
 const { autoUpdater } = require('electron-updater');
 
+const isTestMode =
+  process.env.QCT_TEST_MODE === '1' ||
+  process.argv.includes('--test') ||
+  /test/i.test(app.getName());
+
+if (isTestMode) {
+  app.setName('PDF Kitlab Studio TEST');
+  const testUserData = path.join(app.getPath('appData'), 'PDF Kitlab Studio TEST');
+  app.setPath('userData', testUserData);
+}
+
 let mainWindow = null;
 let rendererReady = false;
 let pendingLaunchFiles = [];
 let updateCheckInFlight = null;
+let allowForceClose = false;
 
 let updateState = {
   state: 'idle', // idle | checking | available | not-available | downloading | downloaded | error
@@ -165,13 +177,15 @@ function setupAutoUpdater() {
 }
 
 async function triggerUpdateCheck() {
-  if (!app.isPackaged) {
+  if (!app.isPackaged || isTestMode) {
     return {
       ok: false,
       skipped: true,
       status: {
         state: 'idle',
-        message: 'Chỉ kiểm tra tự động cập nhật trên bản đã đóng gói.',
+        message: isTestMode
+          ? 'Đã tắt tự động cập nhật trong chế độ TEST.'
+          : 'Chỉ kiểm tra tự động cập nhật trên bản đã đóng gói.',
       },
     };
   }
@@ -242,12 +256,14 @@ function resolveGhostscriptBinary() {
 function createWindow() {
   const appIcon = resolveAppIcon();
   rendererReady = false;
+  allowForceClose = false;
 
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
     minWidth: 1024,
     minHeight: 700,
+    title: isTestMode ? 'PDF Kitlab Studio [TEST]' : 'PDF Kitlab Studio',
     show: false,
     autoHideMenuBar: true,
     ...(appIcon ? { icon: appIcon } : {}),
@@ -257,6 +273,13 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
     },
+  });
+
+  mainWindow.webContents.on('page-title-updated', (e) => {
+    if (isTestMode) {
+      e.preventDefault();
+      mainWindow?.setTitle('PDF Kitlab Studio [TEST]');
+    }
   });
 
   mainWindow.once('ready-to-show', () => {
@@ -272,6 +295,14 @@ function createWindow() {
     }
     if (updateState.state !== 'idle') {
       mainWindow?.webContents.send('update:status', updateState);
+    }
+  });
+
+  mainWindow.on('close', (e) => {
+    if (allowForceClose) return;
+    if (mainWindow && !mainWindow.webContents.isDestroyed()) {
+      e.preventDefault();
+      mainWindow.webContents.send('app:request-close');
     }
   });
 
@@ -303,7 +334,7 @@ app.whenReady().then(async () => {
   createWindow();
   setupAutoUpdater();
 
-  if (app.isPackaged) {
+  if (app.isPackaged && !isTestMode) {
     setTimeout(() => {
       triggerUpdateCheck().catch(() => { });
     }, 2500);
@@ -318,18 +349,33 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
+ipcMain.on('app:confirm-close', () => {
+  allowForceClose = true;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.removeAllListeners('close');
+    mainWindow.destroy();
+  }
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});
+
 ipcMain.handle('update:check', async () => {
   return triggerUpdateCheck();
 });
 
 ipcMain.handle('update:installNow', async () => {
-  if (!app.isPackaged) {
-    return { ok: false, error: 'Không thể cài đặt update ở chế độ dev.' };
+  if (!app.isPackaged || isTestMode) {
+    return { ok: false, error: 'Không thể cài đặt update ở chế độ dev/test.' };
   }
   if (updateState.state !== 'downloaded') {
     return { ok: false, error: 'Bản cập nhật chưa tải xong.' };
   }
 
+  allowForceClose = true;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.removeAllListeners('close');
+  }
   setImmediate(() => {
     autoUpdater.quitAndInstall(false, true);
   });
@@ -346,6 +392,7 @@ ipcMain.handle('app:getInfo', () => ({
   name: app.getName(),
   version: app.getVersion(),
   isPackaged: app.isPackaged,
+  isTestMode,
   platform: process.platform,
   arch: process.arch,
 }));

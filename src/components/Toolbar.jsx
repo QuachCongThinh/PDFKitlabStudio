@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   FilePlus2,
-  Files,
+  FolderOpen,
   ImagePlus,
   RotateCw,
   Trash2,
@@ -95,8 +95,9 @@ export default function Toolbar({
           className="pdf-toolbar__btn pdf-toolbar__btn--primary"
           onClick={onOpenFiles}
           disabled={busy}
+          title="Mở file PDF mới"
         >
-          <Files size={15} /> Mở / Gộp
+          <FolderOpen size={15} /> Mở
         </button>
         <button
           type="button"

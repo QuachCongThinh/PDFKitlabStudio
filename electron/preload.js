@@ -16,6 +16,8 @@ const electronAPI = {
   getAppInfo: () => ipcRenderer.invoke('app:getInfo'),
   consumePendingPdfs: () => ipcRenderer.invoke('app:consumePendingPdfs'),
   onOpenExternalPdfs: createSubscription('app:open-external-pdfs'),
+  onRequestClose: createSubscription('app:request-close'),
+  confirmClose: () => ipcRenderer.send('app:confirm-close'),
   openPdfDialog: (options = { multiple: true }) =>
     ipcRenderer.invoke('dialog:openPdf', options),
   openImageDialog: () => ipcRenderer.invoke('dialog:openImage'),

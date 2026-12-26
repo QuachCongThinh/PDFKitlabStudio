@@ -53,6 +53,8 @@ export default function App() {
   const [fullPreviewOpen, setFullPreviewOpen] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [exitDialogOpen, setExitDialogOpen] = useState(false);
+  const [savingAndExiting, setSavingAndExiting] = useState(false);
   const [hasDirtyChanges, setHasDirtyChanges] = useState(false);
   const [appVersion, setAppVersion] = useState('1.0.0');
   const [updateStatus, setUpdateStatus] = useState(null);
@@ -66,6 +68,8 @@ export default function App() {
   const historyRef = useRef(history);
   historyRef.current = history;
   const minHistoryPastRef = useRef(0);
+  const hasDirtyRef = useRef(hasDirtyChanges);
+  hasDirtyRef.current = hasDirtyChanges;
 
   const hiResCacheRef = useRef(new Map());
   const sourceBuffersRef = useRef(new Map());
@@ -177,6 +181,8 @@ export default function App() {
   );
 
   const canSaveInPlace = Boolean(isElectron && pages.length > 0 && targetSavePath);
+  const canSaveInPlaceRef = useRef(canSaveInPlace);
+  canSaveInPlaceRef.current = canSaveInPlace;
 
   const defaultLandscape = useMemo(() => {
     if (!pages.length) return false;
@@ -280,7 +286,7 @@ export default function App() {
   const formatMb = (bytes) => `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 
   const handleSaveInPlace = useCallback(async () => {
-    if (!canSaveInPlace || !targetSavePath) return;
+    if (!canSaveInPlace || !targetSavePath) return false;
 
     setBusy(true);
     try {
@@ -361,9 +367,11 @@ export default function App() {
       setStatus(
         `Đã lưu đè: ${resolvedPath} (${formatMb(finalBytes.byteLength)})`
       );
+      return true;
     } catch (err) {
       alert(`Lỗi khi lưu đè PDF: ${err.message}`);
       setStatus('Có lỗi khi lưu đè file.');
+      return false;
     } finally {
       setBusy(false);
     }
@@ -447,6 +455,7 @@ export default function App() {
         previewPageId ||
         fullPreviewOpen ||
         aboutOpen ||
+        exitDialogOpen ||
         printOpen ||
         busy
       ) {
@@ -491,6 +500,7 @@ export default function App() {
     previewPageId,
     fullPreviewOpen,
     aboutOpen,
+    exitDialogOpen,
     printOpen,
     busy,
     canSaveInPlace,
@@ -500,6 +510,32 @@ export default function App() {
     handleUndo,
     handleRedo,
   ]);
+
+  useEffect(() => {
+    const api = window.electronAPI;
+    let unsubscribe;
+    if (api?.onRequestClose) {
+      unsubscribe = api.onRequestClose(() => {
+        if (!hasDirtyRef.current) {
+          api.confirmClose?.();
+          return;
+        }
+        setExitDialogOpen(true);
+      });
+    }
+
+    const handleBeforeUnload = (e) => {
+      if (!hasDirtyRef.current) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
+    return () => {
+      unsubscribe?.();
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -547,12 +583,22 @@ export default function App() {
   const ingestPdfFiles = useCallback(
     async (files, insertAtIndex = null, options = {}) => {
       if (!files?.length) return;
-      const { sourceLabel = 'pdf' } = options;
+      const { sourceLabel = 'pdf', mode = 'append' } = options;
 
       setBusy(true);
       try {
+        if (mode === 'replace') {
+          sourceBuffersRef.current.clear();
+          sourcePathsRef.current.clear();
+          hiResCacheRef.current.clear();
+          primarySourceKeyRef.current = null;
+          setSelectedIds(new Set());
+          setLastSelectedIndex(null);
+          setEditingPageId(null);
+        }
+
         const addedPages = [];
-        const wasEmpty = pagesRef.current.length === 0;
+        const wasEmpty = mode === 'replace' || pagesRef.current.length === 0;
 
         for (let fIdx = 0; fIdx < files.length; fIdx++) {
           const f = files[fIdx];
@@ -629,7 +675,11 @@ export default function App() {
 
         const failedCount = addedPages.filter((p) => p.renderFailed).length;
         const prefix =
-          sourceLabel === 'external' ? 'Đã tự động thêm từ Open with' : 'Đã thêm';
+          sourceLabel === 'external'
+            ? 'Đã tự động thêm từ Open with'
+            : mode === 'replace'
+              ? 'Đã mở'
+              : 'Đã thêm';
         const statusText =
           failedCount > 0
             ? `${prefix} ${addedPages.length} trang (${failedCount} trang scan không giải mã được XObject trên Web).`
@@ -637,6 +687,7 @@ export default function App() {
 
         commitPages(
           (prev) => {
+            if (mode === 'replace') return addedPages;
             if (insertAtIndex === null || insertAtIndex < 0) {
               return [...prev, ...addedPages];
             }
@@ -661,10 +712,10 @@ export default function App() {
     [commitPages]
   );
 
-  const loadPdfFiles = async (insertAtIndex = null) => {
+  const loadPdfFiles = async (insertAtIndex = null, mode = 'append') => {
     const files = await openPdfSources({ multiple: true });
     if (!files.length) return;
-    await ingestPdfFiles(files, insertAtIndex, { sourceLabel: 'dialog' });
+    await ingestPdfFiles(files, insertAtIndex, { sourceLabel: 'dialog', mode });
   };
 
   useEffect(() => {
@@ -701,6 +752,7 @@ export default function App() {
       if (cancelled) return;
       await ingestPdfFiles(freshFiles, pagesRef.current.length, {
         sourceLabel: 'external',
+        mode: 'append',
       });
     };
 
@@ -1064,7 +1116,7 @@ export default function App() {
   };
 
   const exportPdf = async (compress = false) => {
-    if (!pagesRef.current.length) return;
+    if (!pagesRef.current.length) return false;
     setBusy(true);
     try {
       const currentSourceKeys = new Set(pagesRef.current.map((p) => p.sourceKey));
@@ -1135,14 +1187,37 @@ export default function App() {
       if (saveRes.saved) {
         setHasDirtyChanges(false);
         setStatus(`Đã lưu tại: ${saveRes.target} (${formatMb(finalBytes.byteLength)})`);
+        return true;
       } else {
         setStatus('Đã hủy lưu file.');
+        return false;
       }
     } catch (err) {
       alert(`Lỗi khi xuất PDF: ${err.message}`);
+      return false;
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleSaveAndExit = async () => {
+    setSavingAndExiting(true);
+    try {
+      const ok = canSaveInPlaceRef.current
+        ? await handleSaveInPlace()
+        : await exportPdf(false);
+      if (ok) {
+        setExitDialogOpen(false);
+        window.electronAPI?.confirmClose?.();
+      }
+    } finally {
+      setSavingAndExiting(false);
+    }
+  };
+
+  const handleExitWithoutSaving = () => {
+    setExitDialogOpen(false);
+    window.electronAPI?.confirmClose?.();
   };
 
   const showUpdateBanner =
@@ -1158,9 +1233,12 @@ export default function App() {
         blankCount={blankIdSet.size}
         inkThreshold={inkThreshold}
         onInkThresholdChange={setInkThreshold}
-        onOpenFiles={() => loadPdfFiles(null)}
+        onOpenFiles={() => loadPdfFiles(null, 'replace')}
         onInsertFiles={() =>
-          loadPdfFiles(lastSelectedIndex !== null ? lastSelectedIndex + 1 : pages.length)
+          loadPdfFiles(
+            lastSelectedIndex !== null ? lastSelectedIndex + 1 : pages.length,
+            'append'
+          )
         }
         onInsertImage={handleInsertImage}
         onRotateSelected={handleRotateSelected}
@@ -1331,6 +1409,58 @@ export default function App() {
         onClose={() => setPrintOpen(false)}
         onConfirmPrint={handleConfirmPrint}
       />
+
+      {exitDialogOpen && (
+        <div
+          className="qct-about-backdrop"
+          onClick={() => !savingAndExiting && setExitDialogOpen(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="qct-about-popup" onClick={(e) => e.stopPropagation()}>
+            <div className="qct-about-popup__header">
+              <h3 className="qct-about-popup__title">Chưa lưu thay đổi</h3>
+            </div>
+
+            <div className="qct-about-popup__body">
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
+                Tài liệu PDF hiện tại có thay đổi chưa được lưu. Bạn có muốn lưu lại
+                trước khi thoát không?
+              </p>
+            </div>
+
+            <div
+              className="qct-about-popup__footer"
+              style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}
+            >
+              <button
+                type="button"
+                className="pdf-toolbar__btn"
+                disabled={savingAndExiting}
+                onClick={() => setExitDialogOpen(false)}
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                className="pdf-toolbar__btn pdf-toolbar__btn--danger"
+                disabled={savingAndExiting}
+                onClick={handleExitWithoutSaving}
+              >
+                Không lưu &amp; Thoát
+              </button>
+              <button
+                type="button"
+                className="pdf-toolbar__btn pdf-toolbar__btn--primary"
+                disabled={savingAndExiting}
+                onClick={handleSaveAndExit}
+              >
+                {savingAndExiting ? 'Đang lưu...' : 'Lưu & Thoát'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {aboutOpen && (
         <div

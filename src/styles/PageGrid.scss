@@ -3,12 +3,12 @@
 .page-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 14px;
+  gap: 16px;
   padding: 16px;
 
   &__empty {
     padding: 60px;
-    text-align: center;
+    text-align: center; 
     color: $text-muted;
     font-size: 15px;
   }

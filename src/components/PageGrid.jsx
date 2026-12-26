@@ -223,7 +223,7 @@ export default function PageGrid({
   if (pages.length === 0) {
     return (
       <div className="page-grid__empty">
-        Bấm <strong>Mở / Gộp PDF</strong> để bắt đầu. Hỗ trợ chọn nhiều trang bằng{' '}
+        Bấm <strong>Mở</strong> để bắt đầu. Hỗ trợ chọn nhiều trang bằng{' '}
         <code>Ctrl</code> / <code>Shift</code> và kéo thả cả nhóm.
       </div>
     );
