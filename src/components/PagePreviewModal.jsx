@@ -18,6 +18,7 @@ export default function PagePreviewModal({
   const [zoom, setZoom] = useState(1);
   const [hiResSrc, setHiResSrc] = useState(null);
   const [isRendering, setIsRendering] = useState(false);
+  const [imgRatio, setImgRatio] = useState(null); // naturalWidth / naturalHeight
   const cacheRef = useRef(new Map());
 
   const index = pages.findIndex((p) => p.id === pageId);
@@ -25,6 +26,7 @@ export default function PagePreviewModal({
 
   useEffect(() => {
     setZoom(1);
+    setImgRatio(null);
   }, [pageId]);
 
   useEffect(() => {
@@ -93,7 +95,18 @@ export default function PagePreviewModal({
     : page.overlay
       ? [page.overlay]
       : [];
-  const stageScale = (BASE_PREVIEW_WIDTH * zoom) / 780;
+
+  const rotation = (((page.rotation || 0) % 360) + 360) % 360;
+  const isSwapped = rotation === 90 || rotation === 270;
+
+  const baseRatio =
+    imgRatio ||
+    (page.width && page.height ? page.width / page.height : 0.75);
+  const effectiveRatio = isSwapped && baseRatio ? 1 / baseRatio : baseRatio;
+
+  const scaledWidth = Math.round(BASE_PREVIEW_WIDTH * zoom);
+  const scaledHeight = Math.round(scaledWidth / (effectiveRatio || 0.75));
+  const stageScale = scaledWidth / 780;
   const displaySrc = hiResSrc || page.thumbnail;
 
   return (
@@ -169,83 +182,113 @@ export default function PagePreviewModal({
         <div className="page-preview__body">
           <div
             className="page-preview__stage"
-            style={{ width: `${Math.round(BASE_PREVIEW_WIDTH * zoom)}px` }}
+            style={{
+              width: `${scaledWidth}px`,
+              height: `${scaledHeight}px`,
+              position: 'relative',
+              overflow: 'hidden',
+              flexShrink: 0,
+            }}
           >
-            <img
-              src={displaySrc}
-              alt={`Xem trước Trang ${index + 1}`}
-              className="page-preview__img"
-              style={{ transform: `rotate(${page.rotation || 0}deg)` }}
-              draggable={false}
-            />
+            <div
+              className="page-preview__rotator"
+              style={{
+                position: 'absolute',
+                left: '50%',
+                top: '50%',
+                width: isSwapped ? `${scaledHeight}px` : `${scaledWidth}px`,
+                height: isSwapped ? `${scaledWidth}px` : `${scaledHeight}px`,
+                transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
+                transformOrigin: 'center center',
+              }}
+            >
+              <img
+                src={displaySrc}
+                alt={`Xem trước Trang ${index + 1}`}
+                className="page-preview__img"
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  display: 'block',
+                  objectFit: 'contain',
+                }}
+                onLoad={(e) => {
+                  const { naturalWidth, naturalHeight } = e.currentTarget;
+                  if (naturalWidth && naturalHeight) {
+                    setImgRatio(naturalWidth / naturalHeight);
+                  }
+                }}
+                draggable={false}
+              />
 
-            {layers.map((layer) => {
-              if (layer.type === 'redact') {
+              {layers.map((layer) => {
+                if (layer.type === 'redact') {
+                  return (
+                    <div
+                      key={layer.id}
+                      className="page-preview__layer"
+                      style={{
+                        left: `${(layer.xPercent ?? 0.1) * 100}%`,
+                        top: `${(layer.yPercent ?? 0.1) * 100}%`,
+                        width: `${(layer.wPercent ?? 0.25) * 100}%`,
+                        height: `${(layer.hPercent ?? 0.04) * 100}%`,
+                        background: layer.fillHex || '#ffffff',
+                        opacity: layer.opacity ?? 1,
+                      }}
+                    />
+                  );
+                }
+
+                if (layer.type === 'signature' && layer.signatureBase64) {
+                  return (
+                    <img
+                      key={layer.id}
+                      src={`data:${layer.signatureMime || 'image/png'};base64,${layer.signatureBase64}`}
+                      alt="Chữ ký"
+                      className="page-preview__layer"
+                      style={{
+                        left: `${(layer.xPercent ?? 0.1) * 100}%`,
+                        top: `${(layer.yPercent ?? 0.1) * 100}%`,
+                        width: `${(layer.wPercent ?? 0.22) * 100}%`,
+                        opacity: layer.opacity ?? 1,
+                      }}
+                      draggable={false}
+                    />
+                  );
+                }
+
+                const transforms = [];
+                if (layer.watermark) transforms.push('rotate(-38deg)');
+                const sx = layer.scaleX ?? 1;
+                const sy = layer.scaleY ?? 1;
+                if (sx !== 1 || sy !== 1) transforms.push(`scale(${sx}, ${sy})`);
+
                 return (
                   <div
                     key={layer.id}
-                    className="page-preview__layer"
+                    className="page-preview__layer page-preview__layer--text"
                     style={{
                       left: `${(layer.xPercent ?? 0.1) * 100}%`,
                       top: `${(layer.yPercent ?? 0.1) * 100}%`,
-                      width: `${(layer.wPercent ?? 0.25) * 100}%`,
-                      height: `${(layer.hPercent ?? 0.04) * 100}%`,
-                      background: layer.fillHex || '#ffffff',
-                      opacity: layer.opacity ?? 1,
+                      color: layer.colorHex || '#0f172a',
+                      fontSize: `${(Number(layer.fontSize) || 14) * stageScale}px`,
+                      fontWeight: layer.bold ? 700 : 400,
+                      fontFamily:
+                        layer.fontFamily === 'times'
+                          ? '"Times New Roman", Times, serif'
+                          : layer.fontFamily === 'calibri'
+                            ? 'Calibri, sans-serif'
+                            : 'Arial, sans-serif',
+                      opacity: layer.watermark ? 0.25 : layer.opacity ?? 1,
+                      transform: transforms.length ? transforms.join(' ') : 'none',
+                      transformOrigin: 'top left',
                     }}
-                  />
+                  >
+                    {layer.text}
+                  </div>
                 );
-              }
-
-              if (layer.type === 'signature' && layer.signatureBase64) {
-                return (
-                  <img
-                    key={layer.id}
-                    src={`data:${layer.signatureMime || 'image/png'};base64,${layer.signatureBase64}`}
-                    alt="Chữ ký"
-                    className="page-preview__layer"
-                    style={{
-                      left: `${(layer.xPercent ?? 0.1) * 100}%`,
-                      top: `${(layer.yPercent ?? 0.1) * 100}%`,
-                      width: `${(layer.wPercent ?? 0.22) * 100}%`,
-                      opacity: layer.opacity ?? 1,
-                    }}
-                    draggable={false}
-                  />
-                );
-              }
-
-              const transforms = [];
-              if (layer.watermark) transforms.push('rotate(-38deg)');
-              const sx = layer.scaleX ?? 1;
-              const sy = layer.scaleY ?? 1;
-              if (sx !== 1 || sy !== 1) transforms.push(`scale(${sx}, ${sy})`);
-
-              return (
-                <div
-                  key={layer.id}
-                  className="page-preview__layer page-preview__layer--text"
-                  style={{
-                    left: `${(layer.xPercent ?? 0.1) * 100}%`,
-                    top: `${(layer.yPercent ?? 0.1) * 100}%`,
-                    color: layer.colorHex || '#0f172a',
-                    fontSize: `${(Number(layer.fontSize) || 14) * stageScale}px`,
-                    fontWeight: layer.bold ? 700 : 400,
-                    fontFamily:
-                      layer.fontFamily === 'times'
-                        ? '"Times New Roman", Times, serif'
-                        : layer.fontFamily === 'calibri'
-                          ? 'Calibri, sans-serif'
-                          : 'Arial, sans-serif',
-                    opacity: layer.watermark ? 0.25 : layer.opacity ?? 1,
-                    transform: transforms.length ? transforms.join(' ') : 'none',
-                    transformOrigin: 'top left',
-                  }}
-                >
-                  {layer.text}
-                </div>
-              );
-            })}
+              })}
+            </div>
           </div>
         </div>
       </div>

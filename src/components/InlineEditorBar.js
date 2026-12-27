@@ -57,7 +57,7 @@ export default function InlineEditorBar({
         onClick={() => onChangeToolMode('crop')}
         title="Kéo chuột để khoanh vùng và cắt ảnh trên trang"
       >
-        <Crop size={15} /> Crop ảnh
+        <Crop size={15} /> Cắt ảnh
       </button>
 
       <button

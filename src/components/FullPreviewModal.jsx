@@ -23,6 +23,12 @@ function FullPreviewPageItem({
     const containerRef = useRef(null);
     const [src, setSrc] = useState(page.thumbnail);
     const [shouldRenderHiRes, setShouldRenderHiRes] = useState(false);
+    const [imgRatio, setImgRatio] = useState(null);
+
+    useEffect(() => {
+        setSrc(page.thumbnail);
+        setImgRatio(null);
+    }, [page.id, page.sourceKey, page.cropVersion, page.thumbnail]);
 
     useEffect(() => {
         registerRef?.(index, containerRef.current);
@@ -56,11 +62,11 @@ function FullPreviewPageItem({
         if (!shouldRenderHiRes) return undefined;
         let cancelled = false;
 
-        const bytes = sourceBuffers.get(page.sourceKey);
+        const bytes = sourceBuffers?.get(page.sourceKey);
         if (!bytes) return undefined;
 
         if (page.sourceType === 'image') {
-            setSrc(`data:${page.mime};base64,${uint8ArrayToBase64(bytes)}`);
+            setSrc(`data:${page.mime || 'image/png'};base64,${uint8ArrayToBase64(bytes)}`);
             return undefined;
         }
 
@@ -77,9 +83,24 @@ function FullPreviewPageItem({
         };
     }, [shouldRenderHiRes, page, sourceBuffers]);
 
-    const rotation = page.rotation || 0;
+    const rotation = (((page.rotation || 0) % 360) + 360) % 360;
+    const isSwapped = rotation === 90 || rotation === 270;
+
+    const baseRatio =
+        imgRatio ||
+        (page.width && page.height ? page.width / page.height : 0.75);
+    const effectiveRatio = isSwapped && baseRatio ? 1 / baseRatio : baseRatio;
+
     const baseWidth = 760;
     const displayWidth = Math.round(baseWidth * scale);
+    const displayHeight = Math.round(displayWidth / (effectiveRatio || 0.75));
+    const stageScale = displayWidth / baseWidth;
+
+    const layers = Array.isArray(page.overlays)
+        ? page.overlays
+        : page.overlay
+            ? [page.overlay]
+            : [];
 
     return (
         <div
@@ -101,16 +122,114 @@ function FullPreviewPageItem({
                 </button>
             </div>
 
-            <div className="full-preview__canvas-wrap">
-                <img
-                    src={src}
-                    alt={`Trang ${index + 1}`}
-                    className="full-preview__img"
+            <div
+                className="full-preview__canvas-wrap"
+                style={{
+                    width: `${displayWidth}px`,
+                    height: `${displayHeight}px`,
+                    position: 'relative',
+                    overflow: 'hidden',
+                }}
+            >
+                <div
+                    className="full-preview__rotator"
                     style={{
-                        transform: `rotate(${rotation}deg)`,
+                        position: 'absolute',
+                        left: '50%',
+                        top: '50%',
+                        width: isSwapped ? `${displayHeight}px` : `${displayWidth}px`,
+                        height: isSwapped ? `${displayWidth}px` : `${displayHeight}px`,
+                        transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
+                        transformOrigin: 'center center',
                     }}
-                    draggable={false}
-                />
+                >
+                    <img
+                        src={src}
+                        alt={`Trang ${index + 1}`}
+                        className="full-preview__img"
+                        style={{
+                            width: '100%',
+                            height: '100%',
+                            display: 'block',
+                            objectFit: 'contain',
+                        }}
+                        onLoad={(e) => {
+                            const { naturalWidth, naturalHeight } = e.currentTarget;
+                            if (naturalWidth && naturalHeight) {
+                                setImgRatio(naturalWidth / naturalHeight);
+                            }
+                        }}
+                        draggable={false}
+                    />
+
+                    {layers.map((layer) => {
+                        if (layer.type === 'redact') {
+                            return (
+                                <div
+                                    key={layer.id}
+                                    style={{
+                                        position: 'absolute',
+                                        left: `${(layer.xPercent ?? 0.1) * 100}%`,
+                                        top: `${(layer.yPercent ?? 0.1) * 100}%`,
+                                        width: `${(layer.wPercent ?? 0.25) * 100}%`,
+                                        height: `${(layer.hPercent ?? 0.04) * 100}%`,
+                                        background: layer.fillHex || '#ffffff',
+                                        opacity: layer.opacity ?? 1,
+                                    }}
+                                />
+                            );
+                        }
+
+                        if (layer.type === 'signature' && layer.signatureBase64) {
+                            return (
+                                <img
+                                    key={layer.id}
+                                    src={`data:${layer.signatureMime || 'image/png'};base64,${layer.signatureBase64}`}
+                                    alt="Chữ ký"
+                                    style={{
+                                        position: 'absolute',
+                                        left: `${(layer.xPercent ?? 0.1) * 100}%`,
+                                        top: `${(layer.yPercent ?? 0.1) * 100}%`,
+                                        width: `${(layer.wPercent ?? 0.22) * 100}%`,
+                                        opacity: layer.opacity ?? 1,
+                                    }}
+                                    draggable={false}
+                                />
+                            );
+                        }
+
+                        const transforms = [];
+                        if (layer.watermark) transforms.push('rotate(-38deg)');
+                        const sx = layer.scaleX ?? 1;
+                        const sy = layer.scaleY ?? 1;
+                        if (sx !== 1 || sy !== 1) transforms.push(`scale(${sx}, ${sy})`);
+
+                        return (
+                            <div
+                                key={layer.id}
+                                style={{
+                                    position: 'absolute',
+                                    left: `${(layer.xPercent ?? 0.1) * 100}%`,
+                                    top: `${(layer.yPercent ?? 0.1) * 100}%`,
+                                    color: layer.colorHex || '#0f172a',
+                                    fontSize: `${(Number(layer.fontSize) || 14) * stageScale}px`,
+                                    fontWeight: layer.bold ? 700 : 400,
+                                    fontFamily:
+                                        layer.fontFamily === 'times'
+                                            ? '"Times New Roman", Times, serif'
+                                            : layer.fontFamily === 'calibri'
+                                                ? 'Calibri, sans-serif'
+                                                : 'Arial, sans-serif',
+                                    opacity: layer.watermark ? 0.25 : layer.opacity ?? 1,
+                                    transform: transforms.length ? transforms.join(' ') : 'none',
+                                    transformOrigin: 'top left',
+                                }}
+                            >
+                                {layer.text}
+                            </div>
+                        );
+                    })}
+                </div>
             </div>
         </div>
     );
@@ -185,7 +304,6 @@ export default function FullPreviewModal({
                 className="full-preview-modal"
                 onClick={(e) => e.stopPropagation()}
             >
-                {/* Header sáng giống hệt modal preview đơn */}
                 <div className="full-preview__header">
                     <div className="full-preview__title">
                         <strong>
@@ -262,7 +380,6 @@ export default function FullPreviewModal({
                     </div>
                 </div>
 
-                {/* Vùng cuộn dọc hiển thị đầy đủ các trang */}
                 <div className="full-preview__scroll-area">
                     {pages.map((page, idx) => (
                         <FullPreviewPageItem

@@ -23,7 +23,6 @@ import {
   renderHighResPage,
   isBlankPage,
 } from './services/blankDetector';
-import { autoSortPages } from './services/autoSorter';
 import {
   isElectronApp,
   openPdfSources,
@@ -77,6 +76,25 @@ export default function App() {
   const primarySourceKeyRef = useRef(null);
   const fontBuffersRef = useRef(new Map());
   const externalKeysRef = useRef(new Set());
+
+  const handleToggleSelectAll = useCallback(() => {
+    const allPages = pagesRef.current;
+    if (!allPages.length) return;
+
+    const allSelected =
+      selectedIds.size === allPages.length &&
+      allPages.every((p) => selectedIds.has(p.id));
+
+    if (allSelected) {
+      setSelectedIds(new Set());
+      setLastSelectedIndex(null);
+      setStatus('Đã bỏ chọn tất cả trang.');
+    } else {
+      setSelectedIds(new Set(allPages.map((p) => p.id)));
+      setLastSelectedIndex(allPages.length - 1);
+      setStatus(`Đã chọn tất cả ${allPages.length} trang.`);
+    }
+  }, [selectedIds]);
 
   const blankIdSet = useMemo(() => {
     const s = new Set();
@@ -228,46 +246,92 @@ export default function App() {
     const { past, future } = historyRef.current;
     if (past.length <= minHistoryPastRef.current) return;
 
-    const previous = past[past.length - 1];
-    const current = pagesRef.current;
+    try {
+      const previous = past[past.length - 1];
+      const current = pagesRef.current;
 
-    const nextHistory = {
-      past: past.slice(0, -1),
-      future: [current, ...future.slice(0, HISTORY_LIMIT - 1)],
-    };
+      const nextHistory = {
+        past: past.slice(0, -1),
+        future: [current, ...future.slice(0, HISTORY_LIMIT - 1)],
+      };
 
-    historyRef.current = nextHistory;
-    setHistory(nextHistory);
-    pagesRef.current = previous;
-    setPages(previous);
-    setHasDirtyChanges(nextHistory.past.length > minHistoryPastRef.current);
-    setEditingPageId((currId) =>
-      currId && !previous.some((p) => p.id === currId) ? null : currId
-    );
-    setStatus('Đã hoàn tác (Undo).');
+      historyRef.current = nextHistory;
+      setHistory(nextHistory);
+
+      pagesRef.current = previous;
+      setPages(previous);
+      setHasDirtyChanges(nextHistory.past.length > minHistoryPastRef.current);
+
+      setEditingPageId((currId) => {
+        if (!currId) return null;
+        const stillExists = previous.some((p) => p.id === currId);
+        return stillExists ? currId : null;
+      });
+
+      previous.forEach((prevPage, idx) => {
+        const curPage = current[idx];
+        if (
+          !curPage ||
+          curPage.id !== prevPage.id ||
+          curPage.sourceKey !== prevPage.sourceKey ||
+          curPage.thumbnail !== prevPage.thumbnail ||
+          curPage.rotation !== prevPage.rotation
+        ) {
+          hiResCacheRef.current.delete(prevPage.id);
+        }
+      });
+
+      setStatus('Đã hoàn tác (Undo).');
+    } catch (err) {
+      console.error('Undo error:', err);
+      setStatus(`Lỗi Undo: ${err.message}`);
+    }
   }, []);
 
   const handleRedo = useCallback(() => {
     const { past, future } = historyRef.current;
     if (!future.length) return;
 
-    const nextPages = future[0];
-    const current = pagesRef.current;
+    try {
+      const nextPages = future[0];
+      const current = pagesRef.current;
 
-    const nextHistory = {
-      past: [...past.slice(-(HISTORY_LIMIT - 1)), current],
-      future: future.slice(1),
-    };
+      const nextHistory = {
+        past: [...past.slice(-(HISTORY_LIMIT - 1)), current],
+        future: future.slice(1),
+      };
 
-    historyRef.current = nextHistory;
-    setHistory(nextHistory);
-    pagesRef.current = nextPages;
-    setPages(nextPages);
-    setHasDirtyChanges(true);
-    setEditingPageId((currId) =>
-      currId && !nextPages.some((p) => p.id === currId) ? null : currId
-    );
-    setStatus('Đã làm lại (Redo).');
+      historyRef.current = nextHistory;
+      setHistory(nextHistory);
+
+      pagesRef.current = nextPages;
+      setPages(nextPages);
+      setHasDirtyChanges(true);
+
+      setEditingPageId((currId) => {
+        if (!currId) return null;
+        const stillExists = nextPages.some((p) => p.id === currId);
+        return stillExists ? currId : null;
+      });
+
+      nextPages.forEach((nextPage, idx) => {
+        const curPage = current[idx];
+        if (
+          !curPage ||
+          curPage.id !== nextPage.id ||
+          curPage.sourceKey !== nextPage.sourceKey ||
+          curPage.thumbnail !== nextPage.thumbnail ||
+          curPage.rotation !== nextPage.rotation
+        ) {
+          hiResCacheRef.current.delete(nextPage.id);
+        }
+      });
+
+      setStatus('Đã làm lại (Redo).');
+    } catch (err) {
+      console.error('Redo error:', err);
+      setStatus(`Lỗi Redo: ${err.message}`);
+    }
   }, []);
 
   const ensureSystemFonts = async () => {
@@ -323,40 +387,47 @@ export default function App() {
           ? activeSourceKeys.values().next().value
           : primarySourceKeyRef.current;
 
-      if (targetKey) {
-        sourceBuffersRef.current.set(targetKey, finalBytes);
-        sourcePathsRef.current.set(targetKey, resolvedPath);
-      }
-
+      const nextSourceKey = `${targetKey || 'saved'}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      sourceBuffersRef.current.clear();
+      sourcePathsRef.current.clear();
       hiResCacheRef.current.clear();
 
-      let updatedPages = currentPages;
-      if (targetKey) {
-        const savedPdfDoc = await loadPdfDocument(finalBytes);
-        try {
-          const analyzedByIndex = new Map();
-          for (let i = 0; i < savedPdfDoc.numPages; i++) {
-            const info = await analyzePdfPage(savedPdfDoc, i, 0.35);
-            analyzedByIndex.set(i, info);
-          }
+      const freshBytes = new Uint8Array(finalBytes);
+      sourceBuffersRef.current.set(nextSourceKey, freshBytes);
+      sourcePathsRef.current.set(nextSourceKey, resolvedPath);
+      primarySourceKeyRef.current = nextSourceKey;
 
-          updatedPages = currentPages.map((p) => {
-            if (p.sourceKey !== targetKey || p.sourceType !== 'pdf') return p;
-            const freshInfo = analyzedByIndex.get(p.pageIndex);
-            return {
-              ...p,
-              ...(freshInfo || {}),
-              rotation: 0,
-              overlays: [],
-            };
+      const fileName =
+        resolvedPath.split(/[/\\]/).pop() ||
+        currentPages[0]?.fileName ||
+        'document.pdf';
+
+      const savedPdfDoc = await loadPdfDocument(freshBytes);
+      let updatedPages = [];
+      try {
+        for (let i = 0; i < savedPdfDoc.numPages; i++) {
+          const info = await analyzePdfPage(savedPdfDoc, i, 0.35);
+          updatedPages.push({
+            id: `${nextSourceKey}_p${i}`,
+            sourceKey: nextSourceKey,
+            sourceType: 'pdf',
+            fileName,
+            pageIndex: i,
+            rotation: 0,
+            overlays: [],
+            ...info,
           });
-        } finally {
-          savedPdfDoc.destroy?.();
         }
+      } finally {
+        savedPdfDoc.destroy?.();
       }
 
       pagesRef.current = updatedPages;
       setPages(updatedPages);
+      setSelectedIds(new Set());
+      setLastSelectedIndex(null);
+      setEditingPageId(null);
+      setPreviewPageId(null);
 
       minHistoryPastRef.current = 0;
       const cleanHistory = { past: [], future: [] };
@@ -365,7 +436,7 @@ export default function App() {
 
       setHasDirtyChanges(false);
       setStatus(
-        `Đã lưu đè: ${resolvedPath} (${formatMb(finalBytes.byteLength)})`
+        `Đã lưu đè: ${resolvedPath} (${formatMb(freshBytes.byteLength)})`
       );
       return true;
     } catch (err) {
@@ -464,6 +535,14 @@ export default function App() {
       const tag = e.target?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
 
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+        if (pagesRef.current.length > 0) {
+          e.preventDefault();
+          handleToggleSelectAll();
+        }
+        return;
+      }
+
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
         if (pagesRef.current.length > 0) {
           e.preventDefault();
@@ -503,6 +582,7 @@ export default function App() {
     exitDialogOpen,
     printOpen,
     busy,
+    handleToggleSelectAll,
     canSaveInPlace,
     handleSaveInPlace,
     canUndo,
@@ -545,7 +625,8 @@ export default function App() {
       return undefined;
     }
 
-    const cached = hiResCacheRef.current.get(editingPage.id);
+    const cacheKey = `${editingPage.id}::${editingPage.sourceKey}::${editingPage.rotation || 0}`;
+    const cached = hiResCacheRef.current.get(cacheKey);
     if (cached) {
       setHiResSrc(cached);
       return undefined;
@@ -559,7 +640,7 @@ export default function App() {
 
     if (editingPage.sourceType === 'image') {
       const src = `data:${editingPage.mime};base64,${uint8ArrayToBase64(bytes)}`;
-      hiResCacheRef.current.set(editingPage.id, src);
+      hiResCacheRef.current.set(cacheKey, src);
       setHiResSrc(src);
       return undefined;
     }
@@ -568,7 +649,7 @@ export default function App() {
     renderHighResPage(bytes, editingPage.pageIndex, 2.0)
       .then((dataUrl) => {
         if (cancelled) return;
-        hiResCacheRef.current.set(editingPage.id, dataUrl);
+        hiResCacheRef.current.set(cacheKey, dataUrl);
         setHiResSrc(dataUrl);
       })
       .catch(() => {
@@ -953,13 +1034,6 @@ export default function App() {
     setSelectedIds(new Set());
   };
 
-  const handleAutoSort = (mode) => {
-    commitPages(
-      (prev) => autoSortPages(prev, mode),
-      { recordHistory: true, statusText: `Đã sắp xếp tự động (${mode}).`, markDirty: true }
-    );
-  };
-
   const handleOpenEditorFromToolbar = () => {
     if (editingPageId) {
       setEditingPageId(null);
@@ -1033,6 +1107,7 @@ export default function App() {
 
       const w = payload.width || 595;
       const h = payload.height || 842;
+      const cropStamp = Date.now();
 
       commitPages(
         (prev) =>
@@ -1049,6 +1124,7 @@ export default function App() {
                 height: h,
                 orientation: w > h ? 'landscape' : 'portrait',
                 thumbnail: payload.dataUrl,
+                cropVersion: cropStamp,
                 overlays: payload.overlays || [],
               }
               : p
@@ -1242,9 +1318,9 @@ export default function App() {
         }
         onInsertImage={handleInsertImage}
         onRotateSelected={handleRotateSelected}
+        onToggleSelectAll={handleToggleSelectAll}
         onDeleteSelected={handleDeleteSelected}
         onAutoDeleteBlank={handleAutoDeleteBlank}
-        onAutoSort={handleAutoSort}
         onOpenEditor={handleOpenEditorFromToolbar}
         onSplit={handleSplitSelected}
         onCompress={() => exportPdf(true)}
@@ -1315,26 +1391,38 @@ export default function App() {
       <div className="pdf-app__status">
         <div className="pdf-app__status-left">
           <span>Trạng thái: {status}</span>
-          <span className="pdf-app__status-sep">|</span>
-          <span>Tổng: {pages.length} trang</span>
           <span
-            className={`pdf-status-pill ${selectedIds.size > 0 ? 'pdf-status-pill--selected' : ''
+            className={`pdf-save-state ${hasDirtyChanges
+              ? 'pdf-save-state--dirty'
+              : canSaveInPlace
+                ? 'pdf-save-state--saved'
+                : 'pdf-save-state--idle'
               }`}
+          >
+            {hasDirtyChanges
+              ? 'Chưa lưu'
+              : canSaveInPlace
+                ? 'Đã lưu'
+                : 'Chế độ xuất'}
+          </span>
+          <span className="pdf-app__status-sep">|</span>
+          <strong className="pdf-app__page-count">Tổng: {pages.length} trang</strong>
+          <span
+            className={`pdf-status-pill ${selectedIds.size > 0 ? 'pdf-status-pill--selected' : ''}`}
           >
             <CheckSquare size={12} />
             Đã chọn: {selectedIds.size}
           </span>
           <span>Nghi trang trắng: {blankIdSet.size}</span>
           <span
-            className={`runtime-badge ${isElectron ? 'runtime-badge--electron' : 'runtime-badge--web'
-              }`}
+            className={`runtime-badge ${isElectron ? 'runtime-badge--electron' : 'runtime-badge--web'}`}
             title={
               isElectron
                 ? 'Đang chạy bản đóng gói Electron (có thể lưu đè file gốc & dùng font hệ thống)'
                 : 'Đang chạy bản Web trên trình duyệt (không thể lưu đè trực tiếp file trên đĩa)'
             }
           >
-            {isElectron ? <Monitor size={12} /> : <Globe size={12} />}
+            {isElectron ? <Monitor size={11} /> : <Globe size={11} />}
             {isElectron ? 'Electron' : 'Web'}
           </span>
         </div>
@@ -1368,15 +1456,17 @@ export default function App() {
         />
       )}
 
-      <PageGrid
-        pages={pages}
-        selectedIds={selectedIds}
-        blankIdSet={blankIdSet}
-        editingPageId={editingPageId}
-        onSelectPage={handleSelectPage}
-        onPreviewPage={(id) => setPreviewPageId(id)}
-        onReorderMulti={handleReorderMulti}
-      />
+      {!editingPage && (
+        <PageGrid
+          pages={pages}
+          selectedIds={selectedIds}
+          blankIdSet={blankIdSet}
+          editingPageId={editingPageId}
+          onSelectPage={handleSelectPage}
+          onPreviewPage={(id) => setPreviewPageId(id)}
+          onReorderMulti={handleReorderMulti}
+        />
+      )}
 
       {previewPageId && (
         <PagePreviewModal

@@ -1,73 +1,104 @@
 :root,
 [data-theme="light"] {
-    /* Nền sáng sạch, chỉ hạ nhẹ để tờ giấy trắng nổi lên tự nhiên */
+    /* Nền & bề mặt */
     --bg-app: #e6ebf2;
     --bg-surface: #ffffff;
+    --bg-panel: #f8fafc;
     --bg-muted: #f1f5f9;
+    --bg-control: #eef2f6;
     --bg-thumb: #eef2f6;
     --bg-card: #f8fafc;
-    --bg-card-selected: #eff6ff;
+    --bg-card-selected: #e0f2fe;
 
+    /* Nền trắng riêng cho vùng text / ô nhập / khung soạn thảo */
+    --text-bg: #ffffff;
+    --text-bg-subtle: #f8fafc;
+
+    /* Chữ: đen / xám đậm rõ nét trên nền sáng */
     --text-main: #0f172a;
-    --text-secondary: #334155;
-    --text-muted: #64748b;
+    --text-secondary: #1e293b;
+    --text-muted: #475569;
+    --text-inverse: #ffffff;
 
-    /* Viền mảnh, dịu thay vì xám đậm */
+    /* Viền */
     --border-subtle: #e2e8f0;
     --border-default: #cbd5e1;
     --border-input: #94a3b8;
-    --border-selected: #3b82f6;
+    --border-selected: #2563eb;
 
-    --accent-primary: #2563eb;
-    --accent-primary-hover: #1d4ed8;
-    --accent-success: #16a34a;
+    /* Điểm nhấn */
+    --accent-primary: #1d4ed8;
+    --accent-primary-hover: #1e40af;
+    --accent-select: #0284c7;
+    --accent-info: #0369a1;
+    --accent-success: #047857;
     --accent-danger: #dc2626;
-    --accent-warn: #d97706;
+    --accent-warn: #b45309;
+    --accent-warn-border: #d97706;
 
-    /* Tách giấy bằng bóng mềm + viền mảnh trong suốt */
+    /* Nhãn TRẮNG */
+    --blank-text: #92400e;
+    --blank-badge-bg: #fef3c7;
+    --blank-badge-border: #f59e0b;
+
+    /* Khung tài liệu / giấy */
     --doc-frame-bg: #eef2f6;
     --doc-paper-bg: #ffffff;
-    --doc-paper-border: rgba(15, 23, 42, 0.14);
-    --doc-paper-shadow:
-        0 2px 6px rgba(15, 23, 42, 0.08),
-        0 1px 2px rgba(15, 23, 42, 0.06);
+    --doc-paper-border: rgba(15, 23, 42, 0.16);
+    --doc-paper-shadow: 0 2px 6px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.06);
     --doc-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
-    --doc-shadow-selected:
-        0 0 0 2px rgba(59, 130, 246, 0.25),
-        0 6px 16px rgba(37, 99, 235, 0.12);
+    --doc-shadow-selected: 0 0 0 2px rgba(37, 99, 235, 0.25), 0 6px 16px rgba(37, 99, 235, 0.12);
 }
 
 [data-theme="dark"] {
+    /* Nền & bề mặt */
     --bg-app: #12171e;
     --bg-surface: #1b222c;
+    --bg-panel: #18202a;
     --bg-muted: #242d3a;
+    --bg-control: #26303f;
     --bg-thumb: #171d26;
     --bg-card: #212834;
     --bg-card-selected: #243247;
 
-    --text-main: #e2e8f0;
-    --text-secondary: #cbd5e1;
-    --text-muted: #94a3b8;
+    /* Nền trắng riêng cho vùng text / khung nhập (đồng bộ có nền trắng để phân biệt rõ) */
+    --text-bg: #ffffff;
+    --text-bg-subtle: #f1f5f9;
 
+    /* Chữ: trắng / sáng rõ nét trên nền tối */
+    --text-main: #f8fafc;
+    --text-secondary: #e2e8f0;
+    --text-muted: #cbd5e1;
+    --text-inverse: #0f172a;
+
+    /* Viền */
     --border-subtle: #313c4d;
     --border-default: #4b5d75;
     --border-input: #55667e;
     --border-selected: #6c96e8;
 
+    /* Điểm nhấn */
     --accent-primary: #4c78cf;
     --accent-primary-hover: #5d88dc;
-    --accent-success: #2e8b6b;
-    --accent-danger: #c25555;
-    --accent-warn: #c48d36;
+    --accent-select: #38bdf8;
+    --accent-info: #7dd3fc;
+    --accent-success: #34d399;
+    --accent-danger: #f87171;
+    --accent-warn: #fbbf24;
+    --accent-warn-border: #d97706;
 
+    /* Nhãn TRẮNG */
+    --blank-text: #fde68a;
+    --blank-badge-bg: rgba(245, 158, 11, 0.22);
+    --blank-badge-border: rgba(251, 191, 36, 0.55);
+
+    /* Khung tài liệu / giấy */
     --doc-frame-bg: #0f141b;
-    --doc-paper-bg: #f1f5f9;
-    --doc-paper-border: rgba(255, 255, 255, 0.14);
-    --doc-paper-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
-    --doc-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
-    --doc-shadow-selected:
-        0 0 0 2px rgba(108, 150, 232, 0.38),
-        0 10px 24px rgba(0, 0, 0, 0.42);
+    --doc-paper-bg: #ffffff;
+    --doc-paper-border: rgba(255, 255, 255, 0.18);
+    --doc-paper-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    --doc-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    --doc-shadow-selected: 0 0 0 2px rgba(108, 150, 232, 0.4), 0 10px 24px rgba(0, 0, 0, 0.45);
 }
 
 body {
@@ -81,7 +112,43 @@ body {
     color: var(--text-main);
 }
 
-/* Fallback tách viền giấy nhẹ nhàng, không đè màu chữ */
+/* Vùng text / ô nhập / danh sách lớp: nền trắng rõ ràng, chữ luôn tương phản theo theme */
+.pdf-app
+    :is(.inline-editor__layers, .inline-editor__text-box, .inline-editor__text-input, textarea.inline-editor__input) {
+    background-color: var(--text-bg);
+    color: #0f172a;
+    border-color: var(--border-default);
+}
+
+[data-theme="light"]
+    .pdf-app
+    :is(
+        .pdf-app__status,
+        .inline-editor__header,
+        .inline-editor__tools,
+        .inline-editor__layers-title,
+        .page-card__meta,
+        .page-card__filename,
+        .page-card__sub
+    ) {
+    color: var(--text-main);
+}
+
+[data-theme="dark"]
+    .pdf-app
+    :is(
+        .pdf-app__status,
+        .inline-editor__header,
+        .inline-editor__header strong,
+        .inline-editor__tools,
+        .page-card__meta,
+        .page-card__filename,
+        .page-card__sub
+    ) {
+    color: var(--text-main);
+}
+
+/* Fallback tách viền giấy & thẻ trang */
 .pdf-app :is([class*="thumb"], [class*="page-card"], [class*="doc-card"]) {
     background-color: var(--bg-card);
     border-color: var(--border-default);
@@ -94,11 +161,33 @@ body {
     box-sizing: border-box;
 }
 
-/* Đảm bảo chữ tên file / góc / mức độ sáng ở dưới thẻ luôn đọc rõ ở Dark mode */
+/* Nhãn TRẮNG đồng bộ 2 theme */
+.pdf-app .page-card__badge--blank,
+.pdf-app
+    :is(
+        [class*="blank-badge"],
+        [class*="blank-tag"],
+        [class*="blank-label"],
+        [class*="page-blank"],
+        [class*="is-blank"] [class*="badge"],
+        [class*="is-blank"] [class*="tag"],
+        [data-blank="true"] [class*="badge"]
+    ) {
+    background-color: var(--blank-badge-bg) !important;
+    color: var(--blank-text) !important;
+    border: 1px solid var(--blank-badge-border) !important;
+    opacity: 1 !important;
+    font-weight: 700;
+}
+
+/* Dark mode: đảm bảo mọi chữ phụ trong thẻ đều sáng rõ */
 [data-theme="dark"] .pdf-app :is([class*="thumb"], [class*="page-card"], [class*="doc-card"]) :not(img):not(canvas) {
     color: var(--text-secondary);
 }
 
-[data-theme="dark"] .pdf-app :is([class*="thumb"], [class*="page-card"], [class*="doc-card"]) :is([class*="title"], [class*="name"], [class*="index"], [class*="num"], strong) {
+[data-theme="dark"]
+    .pdf-app
+    :is([class*="thumb"], [class*="page-card"], [class*="doc-card"])
+    :is([class*="title"], [class*="name"], [class*="index"], [class*="num"], strong) {
     color: var(--text-main);
 }

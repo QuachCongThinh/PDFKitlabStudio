@@ -156,11 +156,13 @@ async function renderNormalizedPagePng(
   canvas.width = Math.max(1, Math.round(targetWidth * scale));
   canvas.height = Math.max(1, Math.round(targetHeight * scale));
   const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const srcBytes = sourceBuffers.get(item.sourceKey);
   let bgSrc = item.thumbnail;
   if (item.sourceType === 'image' && srcBytes) {
-    bgSrc = `data:${item.mime};base64,${uint8ArrayToBase64(srcBytes)}`;
+    bgSrc = `data:${item.mime || 'image/png'};base64,${uint8ArrayToBase64(srcBytes)}`;
   } else if (srcBytes) {
     bgSrc = await renderHighResPage(srcBytes, item.pageIndex, scale);
   }
@@ -178,11 +180,14 @@ async function renderNormalizedPagePng(
     ctx.restore();
   }
 
-  const overlayPng = await renderOverlaysOnlyPng(item, canvas.width, canvas.height);
-  const overlayImg = await loadImageElement(
-    `data:image/png;base64,${uint8ArrayToBase64(overlayPng)}`
-  );
-  ctx.drawImage(overlayImg, 0, 0, canvas.width, canvas.height);
+  const overlays = getOverlays(item);
+  if (overlays.length > 0) {
+    const overlayPng = await renderOverlaysOnlyPng(item, canvas.width, canvas.height);
+    const overlayImg = await loadImageElement(
+      `data:image/png;base64,${uint8ArrayToBase64(overlayPng)}`
+    );
+    ctx.drawImage(overlayImg, 0, 0, canvas.width, canvas.height);
+  }
 
   const dataUrl = canvas.toDataURL('image/png');
   return base64ToUint8Array(dataUrl.split(',')[1] || '');
@@ -244,12 +249,26 @@ async function renderCompressedPageJpeg(
   return base64ToUint8Array(dataUrl.split(',')[1] || '');
 }
 
+async function embedOptionalFonts(outDoc, fontBuffers) {
+  await outDoc.embedFont(StandardFonts.TimesRoman);
+  if (!fontBuffers || typeof fontBuffers.entries !== 'function') return;
+
+  for (const [, bytes] of fontBuffers.entries()) {
+    if (!bytes || !bytes.byteLength) continue;
+    try {
+      await outDoc.embedFont(bytes, { subset: true });
+    } catch {
+      // Bỏ qua font không tương thích để không làm hỏng luồng xuất PDF
+    }
+  }
+}
+
 export async function buildPdfFromPages(pages, sourceBuffers, options = {}) {
   const outDoc = await PDFDocument.create();
   outDoc.registerFontkit(fontkit);
 
   const loadedDocs = new Map();
-  await outDoc.embedFont(StandardFonts.TimesRoman);
+  await embedOptionalFonts(outDoc, options.fontBuffers);
 
   for (const item of pages) {
     const overlays = getOverlays(item);
@@ -266,7 +285,7 @@ export async function buildPdfFromPages(pages, sourceBuffers, options = {}) {
       const finalW = userSwapped ? dims.height : dims.width;
       const finalH = userSwapped ? dims.width : dims.height;
 
-      if (overlays.length > 0) {
+      if (overlays.length > 0 || userRot !== 0) {
         const pngBytes = await renderNormalizedPagePng(
           item,
           sourceBuffers,
@@ -280,7 +299,6 @@ export async function buildPdfFromPages(pages, sourceBuffers, options = {}) {
       } else {
         const page = outDoc.addPage([dims.width, dims.height]);
         page.drawImage(image, { x: 0, y: 0, width: dims.width, height: dims.height });
-        page.setRotation(degrees(userRot));
       }
       continue;
     }
@@ -351,7 +369,7 @@ export async function compressPdfPages(pages, sourceBuffers, preset = 'balanced'
       const finalW = isSwapped ? dims.height : dims.width;
       const finalH = isSwapped ? dims.width : dims.height;
 
-      if (overlays.length > 0 || config.rasterizeClean) {
+      if (overlays.length > 0 || config.rasterizeClean || userRot !== 0) {
         const jpgBytes = await renderCompressedPageJpeg(
           item,
           sourceBuffers,
@@ -365,7 +383,6 @@ export async function compressPdfPages(pages, sourceBuffers, preset = 'balanced'
       } else {
         const page = outDoc.addPage([dims.width, dims.height]);
         page.drawImage(tmpImg, { x: 0, y: 0, width: dims.width, height: dims.height });
-        page.setRotation(degrees(userRot));
       }
       continue;
     }

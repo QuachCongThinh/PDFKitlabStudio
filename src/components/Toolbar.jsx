@@ -6,7 +6,6 @@ import {
   RotateCw,
   Trash2,
   Sparkles,
-  ArrowUpDown,
   PenTool,
   Scissors,
   Minimize2,
@@ -19,6 +18,8 @@ import {
   ChevronDown,
   Undo2,
   Redo2,
+  CheckCheck,
+  Square,
 } from 'lucide-react';
 import '../styles/Toolbar.scss';
 
@@ -32,9 +33,9 @@ export default function Toolbar({
   onInsertFiles,
   onInsertImage,
   onRotateSelected,
+  onToggleSelectAll,
   onDeleteSelected,
   onAutoDeleteBlank,
-  onAutoSort,
   onOpenFullPreview,
   onOpenEditor,
   onSplit,
@@ -85,14 +86,16 @@ export default function Toolbar({
       ? 'Không có đường dẫn file gốc (kiểm tra path trả về từ dialog)'
       : hasOverlayEdits
         ? `Lưu đè (kèm lớp chữ/ký) vào: ${targetSavePath} (Ctrl + S)`
-        : `Lưu đè thẳng vào: ${targetSavePath} (Ctrl + S)`;
+        : hasDirtyChanges
+          ? `Lưu đè thẳng vào: ${targetSavePath} (Ctrl + S)`
+          : `Đã lưu đồng bộ: ${targetSavePath}`;
 
   return (
     <div className="pdf-toolbar">
       <div className="pdf-toolbar__group">
         <button
           type="button"
-          className="pdf-toolbar__btn pdf-toolbar__btn--primary"
+          className="pdf-toolbar__btn pdf-toolbar__btn--open"
           onClick={onOpenFiles}
           disabled={busy}
           title="Mở file PDF mới"
@@ -101,7 +104,7 @@ export default function Toolbar({
         </button>
         <button
           type="button"
-          className="pdf-toolbar__btn"
+          className="pdf-toolbar__btn pdf-toolbar__btn--ghost"
           onClick={onInsertFiles}
           disabled={busy}
         >
@@ -109,7 +112,7 @@ export default function Toolbar({
         </button>
         <button
           type="button"
-          className="pdf-toolbar__btn"
+          className="pdf-toolbar__btn pdf-toolbar__btn--ghost"
           onClick={onInsertImage}
           disabled={busy}
         >
@@ -122,7 +125,7 @@ export default function Toolbar({
       <div className="pdf-toolbar__group">
         <button
           type="button"
-          className="pdf-toolbar__btn"
+          className="pdf-toolbar__btn pdf-toolbar__btn--ghost"
           onClick={onUndo}
           disabled={busy || !canUndo}
           title="Hoàn tác thao tác / kéo thả trang (Ctrl + Z)"
@@ -131,7 +134,7 @@ export default function Toolbar({
         </button>
         <button
           type="button"
-          className="pdf-toolbar__btn"
+          className="pdf-toolbar__btn pdf-toolbar__btn--ghost"
           onClick={onRedo}
           disabled={busy || !canRedo}
           title="Làm lại thao tác (Ctrl + Y / Ctrl + Shift + Z)"
@@ -145,7 +148,29 @@ export default function Toolbar({
       <div className="pdf-toolbar__group">
         <button
           type="button"
-          className="pdf-toolbar__btn"
+          className="pdf-toolbar__btn pdf-toolbar__btn--ghost"
+          onClick={onToggleSelectAll}
+          disabled={busy || totalPages === 0}
+          title={
+            selectedCount > 0 && selectedCount === totalPages
+              ? 'Bỏ chọn tất cả trang (Ctrl + A)'
+              : 'Chọn tất cả trang (Ctrl + A)'
+          }
+          aria-pressed={totalPages > 0 && selectedCount === totalPages}
+        >
+          {selectedCount > 0 && selectedCount === totalPages ? (
+            <>
+              <Square size={15} /> Bỏ chọn
+            </>
+          ) : (
+            <>
+              <CheckCheck size={15} /> Chọn hết
+            </>
+          )}
+        </button>
+        <button
+          type="button"
+          className="pdf-toolbar__btn pdf-toolbar__btn--ghost"
           onClick={onRotateSelected}
           disabled={busy || selectedCount === 0}
           title="Xoay các trang đang chọn"
@@ -155,7 +180,7 @@ export default function Toolbar({
         </button>
         <button
           type="button"
-          className="pdf-toolbar__btn"
+          className="pdf-toolbar__btn pdf-toolbar__btn--ghost"
           onClick={onOpenEditor}
           disabled={busy || selectedCount === 0}
           title="Chèn chữ / Watermark / Chữ ký"
@@ -177,7 +202,7 @@ export default function Toolbar({
       <div className="pdf-toolbar__group blank-filter-wrap" ref={blankWrapRef}>
         <button
           type="button"
-          className={`pdf-toolbar__btn ${blankOpen ? 'is-open' : ''}`}
+          className={`pdf-toolbar__btn pdf-toolbar__btn--ghost ${blankOpen ? 'is-open' : ''}`}
           onClick={() => setBlankOpen((prev) => !prev)}
           disabled={busy}
           aria-expanded={blankOpen}
@@ -232,40 +257,12 @@ export default function Toolbar({
           </div>
         )}
       </div>
-
-      <div className="pdf-toolbar__divider" />
-
-      <div className="pdf-toolbar__group">
-        <ArrowUpDown size={14} />
-        <select
-          className="pdf-toolbar__select"
-          defaultValue=""
-          onChange={(e) => {
-            if (e.target.value) {
-              onAutoSort(e.target.value);
-              e.target.value = '';
-            }
-          }}
-        >
-          <option value="" disabled>
-            Sắp xếp...
-          </option>
-          <option value="name-asc">Tên file (A → Z tự nhiên)</option>
-          <option value="name-desc">Tên file (Z → A)</option>
-          <option value="portrait-first">Trang dọc lên đầu</option>
-          <option value="landscape-first">Trang ngang lên đầu</option>
-          <option value="size-desc">Kích thước lớn → nhỏ</option>
-          <option value="ink-desc">Nhiều nội dung lên đầu</option>
-          <option value="reverse">Đảo ngược thứ tự</option>
-        </select>
-      </div>
-
       <div className="pdf-toolbar__spacer" />
 
       <div className="pdf-toolbar__group">
         <button
           type="button"
-          className="pdf-toolbar__btn pdf-toolbar__btn--info"
+          className="pdf-toolbar__btn pdf-toolbar__btn--ghost"
           onClick={onOpenFullPreview}
           disabled={busy || totalPages === 0}
           title="Xem trước toàn bộ các trang (cuộn từ đầu đến cuối)"
@@ -274,7 +271,7 @@ export default function Toolbar({
         </button>
         <button
           type="button"
-          className="pdf-toolbar__btn pdf-toolbar__btn--split"
+          className="pdf-toolbar__btn pdf-toolbar__btn--ghost"
           onClick={onSplit}
           disabled={busy || selectedCount === 0}
           title="Tách ngay các trang đang chọn thành 1 file PDF riêng"
@@ -284,7 +281,7 @@ export default function Toolbar({
         </button>
         <button
           type="button"
-          className="pdf-toolbar__btn pdf-toolbar__btn--info"
+          className="pdf-toolbar__btn pdf-toolbar__btn--ghost"
           onClick={onCompress}
           disabled={busy}
         >
@@ -292,7 +289,7 @@ export default function Toolbar({
         </button>
         <button
           type="button"
-          className="pdf-toolbar__btn"
+          className="pdf-toolbar__btn pdf-toolbar__btn--ghost"
           onClick={onOpenPrint}
           disabled={busy}
           title="Chọn máy in và in tài liệu (Ctrl + P)"
@@ -301,7 +298,7 @@ export default function Toolbar({
         </button>
         <button
           type="button"
-          className={`pdf-toolbar__btn pdf-toolbar__btn--primary ${hasDirtyChanges && canSaveInPlace ? 'is-dirty' : ''
+          className={`pdf-toolbar__btn pdf-toolbar__btn--save ${hasDirtyChanges && canSaveInPlace ? 'is-dirty' : 'is-clean'
             }`}
           onClick={onSaveInPlace}
           disabled={busy || !canSaveInPlace}

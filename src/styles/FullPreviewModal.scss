@@ -279,3 +279,52 @@
         }
     }
 }
+.full-preview-backdrop.is-dark {
+    .full-preview__close-btn {
+        background: #dc2626;
+        color: #ffffff;
+        border-color: #dc2626;
+
+        &:hover,
+        &:focus-visible {
+            background: #ef4444;
+            color: #ffffff;
+            border-color: #fca5a5;
+        }
+    }
+
+    .full-preview__page-card {
+        background: #0f172a;
+        border-color: rgba(148, 163, 184, 0.28);
+    }
+
+    .full-preview__page-label {
+        background: #1e293b;
+        color: #f8fafc;
+        border-bottom-color: rgba(148, 163, 184, 0.22);
+
+        span {
+            color: #f8fafc;
+        }
+    }
+}
+.full-preview-backdrop:not(.is-dark) .full-preview__close-btn,
+.full-preview-modal .full-preview__close-btn {
+    background-color: #dc2626 !important;
+    color: #ffffff !important;
+    border: 1px solid #b91c1c !important;
+
+    svg,
+    path {
+        color: #ffffff !important;
+        stroke: #ffffff !important;
+    }
+
+    &:hover,
+    &:focus-visible,
+    &:active {
+        background-color: #b91c1c !important;
+        color: #ffffff !important;
+        border-color: #991b1b !important;
+    }
+}

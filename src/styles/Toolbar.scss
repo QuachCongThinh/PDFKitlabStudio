@@ -9,6 +9,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 12px;
+  border-radius: 10px;
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
@@ -67,7 +68,6 @@
       border-color 0.18s ease,
       color 0.18s ease;
 
-    // Tia gương mảnh, dịu và tinh tế
     &::after {
       content: "";
       position: absolute;
@@ -118,7 +118,7 @@
     }
 
     &:disabled {
-      opacity: 0.45;
+      opacity: 0.56;
       cursor: not-allowed;
       transform: none;
       box-shadow: none;
@@ -128,101 +128,112 @@
       }
     }
 
-    // Nhóm nút màu nhấn: gọn, sắc nét, không phát sáng lố
-    &--primary,
-    &--success,
-    &--danger,
-    &--warn {
-      color: #ffffff;
-      font-weight: 600;
-      box-shadow:
-        0 1px 2px rgba(15, 23, 42, 0.12),
-        inset 0 1px 0 rgba(255, 255, 255, 0.24);
-
-      &::after {
-        background: linear-gradient(
-          112deg,
-          transparent 22%,
-          rgba(255, 255, 255, 0.08) 40%,
-          rgba(255, 255, 255, 0.38) 50%,
-          rgba(255, 255, 255, 0.08) 60%,
-          transparent 78%
-        );
-      }
-    }
-
-    &--primary {
-      background: linear-gradient(180deg, #356ad6 0%, var(--accent-primary) 100%);
-      border-color: var(--accent-primary);
-
-      &:hover:not(:disabled) {
-        background: linear-gradient(180deg, #3f76e6 0%, #2552b5 100%);
-        border-color: #2552b5;
-        color: #ffffff;
-        box-shadow:
-          0 4px 12px -2px rgba(37, 99, 235, 0.34),
-          inset 0 1px 0 rgba(255, 255, 255, 0.3);
-      }
-    }
-
-    &--success {
-      background: linear-gradient(180deg, #10b981 0%, #059669 100%);
-      border-color: #047857;
-      font-weight: 600;
-
-      &:hover:not(:disabled) {
-        background: linear-gradient(180deg, #16c78d 0%, #04875e 100%);
-        border-color: #047857;
-        color: #ffffff;
-        box-shadow:
-          0 4px 12px -2px rgba(5, 150, 105, 0.34),
-          inset 0 1px 0 rgba(255, 255, 255, 0.3);
-      }
-    }
-
-    &--danger {
-      background: linear-gradient(180deg, #e04f4f 0%, var(--accent-danger) 100%);
-      border-color: var(--accent-danger);
-
-      &:hover:not(:disabled) {
-        background: linear-gradient(180deg, #e85d5d 0%, #a63737 100%);
-        border-color: #a63737;
-        color: #ffffff;
-        box-shadow:
-          0 4px 12px -2px rgba(184, 66, 66, 0.34),
-          inset 0 1px 0 rgba(255, 255, 255, 0.28);
-      }
-    }
-
-    &--warn {
-      background: linear-gradient(180deg, #d99124 0%, var(--accent-warn) 100%);
-      border-color: var(--accent-warn);
-
-      &:hover:not(:disabled) {
-        background: linear-gradient(180deg, #e69d2c 0%, #a66a17 100%);
-        border-color: #a66a17;
-        color: #ffffff;
-        box-shadow:
-          0 4px 12px -2px rgba(183, 121, 31, 0.34),
-          inset 0 1px 0 rgba(255, 255, 255, 0.28);
-      }
-    }
-
-    &--info,
-    &--split {
+    // Nhóm ghost/neutral thống nhất để giảm nhiễu màu
+    &--ghost {
       background: var(--bg-card);
       border-color: var(--border-default);
       color: var(--text-main);
       font-weight: 500;
 
-      &:hover:not(:disabled) {
-        border-color: var(--border-selected);
-        background: var(--bg-card-selected);
-        color: var(--text-main);
-        box-shadow:
-          0 4px 10px -2px rgba(59, 111, 216, 0.16),
-          inset 0 1px 0 rgba(255, 255, 255, 0.55);
+      &:hover:not(:disabled),
+      &.is-open {
+        border-color: #93c5fd;
+        background: #eff6ff;
+        color: #1e3a8a;
       }
+    }
+
+    // Khởi đầu: nhấn xanh dương dịu
+    &--open {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: #1d4ed8;
+      font-weight: 600;
+
+      &:hover:not(:disabled) {
+        background: #dbeafe;
+        border-color: #60a5fa;
+        color: #1e40af;
+      }
+    }
+
+    // Lưu: nổi bật khi có thay đổi (is-dirty), dịu lại khi đã lưu (is-clean)
+    &--save {
+      font-weight: 600;
+      color: #ffffff;
+      background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+      border-color: #1d4ed8;
+
+      &:hover:not(:disabled) {
+        background: linear-gradient(180deg, #60a5fa 0%, #1d4ed8 100%);
+        color: #ffffff;
+      }
+
+      &.is-dirty {
+        box-shadow:
+          0 0 0 2px rgba(59, 130, 246, 0.35),
+          0 4px 12px -2px rgba(37, 99, 235, 0.45);
+      }
+
+      &.is-clean:not(:disabled) {
+        background: #dbeafe;
+        border-color: #93c5fd;
+        color: #1e40af;
+        box-shadow: none;
+
+        &:hover {
+          background: #bfdbfe;
+          color: #1e3a8a;
+        }
+      }
+    }
+
+    // Xuất PDF: CTA chính cuối luồng
+    &--success {
+      background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+      border-color: #047857;
+      color: #ffffff;
+      font-weight: 600;
+
+      &:hover:not(:disabled) {
+        background: linear-gradient(180deg, #34d399 0%, #047857 100%);
+        border-color: #065f46;
+        color: #ffffff;
+      }
+    }
+
+    // Xóa: cảnh báo phá hủy
+    &--danger {
+      background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+      border-color: #b91c1c;
+      color: #ffffff;
+      font-weight: 600;
+
+      &:hover:not(:disabled) {
+        background: linear-gradient(180deg, #f87171 0%, #b91c1c 100%);
+        border-color: #991b1b;
+        color: #ffffff;
+      }
+    }
+
+    // Hành động cảnh báo trong popover
+    &--warn {
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      border-color: #b45309;
+      color: #ffffff;
+      font-weight: 600;
+
+      &:hover:not(:disabled) {
+        background: linear-gradient(180deg, #fbbf24 0%, #b45309 100%);
+        color: #ffffff;
+      }
+    }
+
+    &--theme {
+      background: var(--bg-card);
+      border-color: var(--border-default);
+      color: var(--text-main);
+      font-weight: 600;
     }
   }
 
@@ -335,5 +346,65 @@
 
   &__hint {
     color: var(--text-muted);
+  }
+}
+
+// Dark mode: giữ phân cấp rõ ràng, không bị chìm khi disabled
+[data-theme="dark"] .pdf-toolbar,
+.pdf-app.is-dark .pdf-toolbar,
+.full-preview-backdrop.is-dark ~ * .pdf-toolbar {
+  .pdf-toolbar__btn {
+    svg {
+      color: currentColor;
+      stroke: currentColor;
+    }
+
+    &--ghost {
+      background: #1e293b;
+      border-color: rgba(148, 163, 184, 0.34);
+      color: #e2e8f0;
+
+      &:hover:not(:disabled),
+      &.is-open {
+        background: #334155;
+        border-color: #60a5fa;
+        color: #ffffff;
+      }
+    }
+
+    &--open {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: rgba(96, 165, 250, 0.55);
+      color: #bfdbfe;
+
+      &:hover:not(:disabled) {
+        background: rgba(59, 130, 246, 0.34);
+        color: #eff6ff;
+      }
+    }
+
+    &--save.is-clean:not(:disabled) {
+      background: rgba(59, 130, 246, 0.18);
+      border-color: rgba(96, 165, 250, 0.45);
+      color: #93c5fd;
+      box-shadow: none;
+    }
+
+    &--theme {
+      background: #334155;
+      border-color: #60a5fa;
+      color: #f8fafc;
+    }
+
+    &:disabled {
+      opacity: 0.52;
+    }
+  }
+
+  .pdf-toolbar__select,
+  select {
+    background: #1e293b;
+    color: #f8fafc;
+    border-color: rgba(148, 163, 184, 0.36);
   }
 }
